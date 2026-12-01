@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Viaje;
+use Illuminate\Http\Request;
+
+class ViajeController extends Controller
+{
+    // Listar todos los viajes del pasajero
+    public function index(Request $request)
+    {
+        $viajes = Viaje::with('pasajero')
+            ->where('pasajero_id', $request->user()->id)
+            ->get();
+
+        return response()->json($viajes);
+    }
+
+    // Buscar viaje por ID
+    public function show(Request $request, $id)
+    {
+        $viaje = Viaje::with('pasajero')
+            ->where('pasajero_id', $request->user()->id)
+            ->findOrFail($id);
+
+        return response()->json($viaje);
+    }
+
+    // Solicitar un viaje
+    public function store(Request $request)
+    {
+        $datos = $request->validate([
+            'origen_texto' => 'required|string|max:200',
+            'origen_latitud' => 'required|numeric|between:-90,90',
+            'origen_longitud' => 'required|numeric|between:-180,180',
+            'destino_texto' => 'required|string|max:200',
+            'destino_latitud' => 'required|numeric|between:-90,90',
+            'destino_longitud' => 'required|numeric|between:-180,180',
+            'distancia_km' => 'required|numeric|min:0.1|max:1000',
+        ]);
+
+        // Tarifa provisional de L 15 por kilometro
+        $precio = round($datos['distancia_km'] * 15, 2);
+
+        $viaje = Viaje::create([
+            ...$datos,
+            'pasajero_id' => $request->user()->id,
+            'precio' => $precio,
+            'estado' => 'solicitado',
+        ]);
+
+        return response()->json([
+            'message' => 'Viaje solicitado correctamente',
+            'viaje' => $viaje
+        ], 201);
+    }
+
+    // Actualizar estado del viaje (simulacion local)
+    public function updateEstado(Request $request, $id)
+    {
+        abort_unless(app()->environment('local'), 403);
+
+        $datos = $request->validate([
+            'estado' => 'required|in:aceptado,en_camino,en_curso,finalizado',
+        ]);
+
+        $viaje = Viaje::where(
+            'pasajero_id', $request->user()->id
+        )->findOrFail($id);
+
+        $transiciones = [
+            'solicitado' => 'aceptado',
+            'aceptado' => 'en_camino',
+            'en_camino' => 'en_curso',
+            'en_curso' => 'finalizado',
+        ];
+
+        if (($transiciones[$viaje->estado] ?? null) !== $datos['estado']) {
+            return response()->json([
+                'message' => 'Cambio de estado no permitido'
+            ], 422);
+        }
+
+        $fechas = [
+            'aceptado' => 'aceptado_en',
+            'en_camino' => 'llegada_en',
+            'en_curso' => 'iniciado_en',
+            'finalizado' => 'finalizado_en',
+        ];
+
+        $viaje->estado = $datos['estado'];
+
+        if ($datos['estado'] !== 'en_camino') {
+            $viaje->{$fechas[$datos['estado']]} = now();
+        }
+
+        $viaje->save();
+
+        return response()->json([
+            'message' => 'Estado actualizado correctamente',
+            'viaje' => $viaje
+        ]);
+    }
+
+    // Cancelar viaje
+    public function cancelar(Request $request, $id)
+    {
+        $viaje = Viaje::where(
+            'pasajero_id', $request->user()->id
+        )->findOrFail($id);
+
+        if (!in_array($viaje->estado, [
+            'solicitado', 'aceptado', 'en_camino'
+        ])) {
+            return response()->json([
+                'message' => 'No se puede cancelar este viaje'
+            ], 400);
+        }
+
+        $viaje->update([
+            'estado' => 'cancelado',
+            'cancelado_en' => now(),
+            'cancelado_por' => 'pasajero',
+        ]);
+
+        return response()->json([
+            'message' => 'Viaje cancelado correctamente',
+            'viaje' => $viaje
+        ]);
+    }
+}
