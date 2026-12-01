@@ -13,11 +13,17 @@ class Retiro extends Model
 
     protected $table = 'retiros';
 
-    protected $fillable = ['conductor_id', 'monto', 'estado'];
+    protected $fillable = [
+        'conductor_id',
+        'monto',
+        'estado',
+    ];
 
     protected function casts(): array
     {
-        return ['monto' => 'decimal:2'];
+        return [
+            'monto' => 'decimal:2',
+        ];
     }
 
     public function conductor(): BelongsTo

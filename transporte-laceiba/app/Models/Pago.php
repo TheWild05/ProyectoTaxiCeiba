@@ -13,8 +13,12 @@ class Pago extends Model
     protected $table = 'pagos';
 
     protected $fillable = [
-        'viaje_id', 'metodo_pago_id', 'monto', 'estado',
-        'referencia_transaccion', 'pagado_en',
+        'viaje_id',
+        'metodo_pago_id',
+        'monto',
+        'estado',
+        'referencia_transaccion',
+        'pagado_en',
     ];
 
     protected function casts(): array
