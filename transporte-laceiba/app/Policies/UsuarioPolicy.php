@@ -13,7 +13,8 @@ class UsuarioPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        // Solo el administrador puede ver el listado de usuarios (panel Filament)
+        return $user->rol === 'administrador';
     }
 
     /**
