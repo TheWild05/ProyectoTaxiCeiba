@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Conductor extends Model
+{
+    use HasFactory;
+
+    protected $table = 'conductores';
+
+    protected $fillable = [
+        'usuario_id', 'dni_archivo', 'licencia_archivo', 'tarjeta_circulacion_archivo',
+        'estado_aprobacion', 'motivo_estado', 'disponible', 'latitud', 'longitud',
+        'ubicacion_actualizada_en', 'banco', 'numero_cuenta', 'titular_cuenta',
+        'revisado_por', 'revisado_en',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'disponible' => 'boolean',
+            'latitud' => 'decimal:7',
+            'longitud' => 'decimal:7',
+            'ubicacion_actualizada_en' => 'datetime',
+            'revisado_en' => 'datetime',
+        ];
+    }
+
+    public function usuario(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'usuario_id');
+    }
+
+    public function revisor(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'revisado_por');
+    }
+
+    public function vehiculos(): HasMany
+    {
+        return $this->hasMany(Vehiculo::class, 'conductor_id');
+    }
+
+    public function viajes(): HasMany
+    {
+        return $this->hasMany(Viaje::class, 'conductor_id');
+    }
+
+    public function retiros(): HasMany
+    {
+        return $this->hasMany(Retiro::class, 'conductor_id');
+    }
+}

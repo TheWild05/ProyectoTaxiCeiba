@@ -6,6 +6,9 @@ use App\Http\Controllers\Api\OtpController;
 use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\PagoController;
 use App\Http\Controllers\Api\RetiroController;
+use App\Http\Controllers\UsuarioController;
+
+Route::apiResource('usuarios', UsuarioController::class);
 
 // Ruta de prueba
 Route::get('/prueba', function () {
