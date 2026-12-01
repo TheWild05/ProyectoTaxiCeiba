@@ -52,7 +52,7 @@ class Viaje extends Model
             'llegada_en' => 'datetime',
             'iniciado_en' => 'datetime',
             'finalizado_en' => 'datetime',
-            'cancelado_en' => 'datetime',
+            'cancelado_en' => 'datetime'
         ];
     }
 
