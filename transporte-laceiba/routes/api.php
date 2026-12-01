@@ -8,8 +8,6 @@ use App\Http\Controllers\Api\PagoController;
 use App\Http\Controllers\Api\RetiroController;
 use App\Http\Controllers\UsuarioController;
 
-Route::apiResource('usuarios', UsuarioController::class);
-
 // Ruta de prueba
 Route::get('/prueba', function () {
     return response()->json([
@@ -25,7 +23,7 @@ Route::post('/register', [AuthController::class, 'register'])
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1');
 
-// Autenticación OTP
+// Autenticacion OTP
 Route::post('/send-otp', [OtpController::class, 'sendOtp'])
     ->middleware('throttle:3,5');
 
@@ -35,6 +33,10 @@ Route::post('/verify-otp', [OtpController::class, 'verifyOtp'])
 // Rutas autenticadas
 Route::middleware('auth:sanctum')->group(function () {
 
+    // CRUD DE USUARIOS
+    Route::apiResource('usuarios', UsuarioController::class);
+
+    // CERRAR SESION
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::middleware('pasajero')->group(function () {
@@ -64,7 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     });
 
-    // RETIROS - Simulación local
+    // RETIROS - Simulacion local
     Route::get('/retiros', [RetiroController::class, 'index']);
 
     Route::get('/retiros/{id}', [RetiroController::class, 'show']);
