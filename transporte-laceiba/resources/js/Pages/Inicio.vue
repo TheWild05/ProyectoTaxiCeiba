@@ -8,7 +8,6 @@ const router = useRouter();
 const usuario = ref(null);
 const error = ref(null);
 
-// El token que guardamos en Login.vue
 const token = localStorage.getItem('token');
 
 const obtenerPerfil = async () => {
@@ -39,7 +38,6 @@ const cerrarSesion = async () => {
 };
 
 onMounted(() => {
-    // Si no hay token, no ha iniciado sesión: lo regresamos al login
     if (!token) {
         router.push('/Login');
         return;
@@ -76,6 +74,22 @@ onMounted(() => {
           </v-card-text>
 
           <v-card-actions>
+            <v-btn
+              v-if="usuario?.rol === 'pasajero'"
+              color="primary"
+              to="/Buscar"
+            >
+              Pedir viaje
+            </v-btn>
+
+            <v-btn
+              v-if="usuario?.rol === 'conductor'"
+              color="primary"
+              to="/Solicitudes"
+            >
+              Ver solicitudes
+            </v-btn>
+
             <v-btn
               color="error"
               @click="cerrarSesion"
