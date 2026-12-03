@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use App\Http\Middleware\ConductorMiddleware;
 use App\Http\Middleware\PasajeroMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'pasajero' => PasajeroMiddleware::class,
+            'conductor' => ConductorMiddleware::class,
         ]);
 
     })

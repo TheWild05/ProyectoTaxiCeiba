@@ -9,9 +9,8 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    // Registrar pasajero
- public function register(Request $request)
-{
+    public function register(Request $request)
+    {
     $datos = $request->validate([
         'nombre' => 'required|string|max:100',
 
@@ -42,7 +41,6 @@ class AuthController extends Controller
     ], 201);
 }
 
-    // Iniciar sesión
     public function login(Request $request)
     {
         $datos = $request->validate([
@@ -67,15 +65,15 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if ($usuario->rol !== 'pasajero') {
+        if (!in_array($usuario->rol, ['pasajero', 'conductor'])) {
             return response()->json([
-                'message' => 'Acceso exclusivo para pasajeros'
+                'message' => 'Esta cuenta no puede iniciar sesión aquí'
             ], 403);
         }
 
         $token = $usuario->createToken(
-            'token-pasajero',
-            ['pasajero']
+            'token-' . $usuario->rol,
+            [$usuario->rol]
         )->plainTextToken;
 
         return response()->json([
@@ -86,13 +84,12 @@ class AuthController extends Controller
         ], 200);
     }
 
-    // Consultar perfil
     public function profile(Request $request)
     {
         $usuario = $request->user();
 
         if ($usuario->estado !== 'activo' ||
-            $usuario->rol !== 'pasajero') {
+            !in_array($usuario->rol, ['pasajero', 'conductor'])) {
             return response()->json([
                 'message' => 'Acceso no autorizado'
             ], 403);
@@ -103,7 +100,6 @@ class AuthController extends Controller
         ], 200);
     }
 
-    // Cerrar sesión
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();

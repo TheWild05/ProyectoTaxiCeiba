@@ -10,10 +10,9 @@ use Illuminate\Support\Facades\Hash;
 
 class OtpController extends Controller
 {
-    // Generar código OTP
+    // OTP en standby, todavía no se usa
     public function sendOtp(Request $request)
     {
-        // Solo disponible para pruebas locales
         abort_unless(app()->environment('local'), 503);
 
         $datos = $request->validate([
@@ -48,7 +47,6 @@ class OtpController extends Controller
         ], 200);
     }
 
-    // Verificar código OTP
     public function verifyOtp(Request $request)
     {
         abort_unless(app()->environment('local'), 503);

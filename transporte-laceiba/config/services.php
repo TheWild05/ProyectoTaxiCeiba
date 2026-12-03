@@ -28,6 +28,11 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    'tawk' => [
+        'property_id' => env('TAWK_PROPERTY_ID'),
+        'widget_id' => env('TAWK_WIDGET_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

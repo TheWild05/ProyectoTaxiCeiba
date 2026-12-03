@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Tarifa;
 use App\Models\Viaje;
 use Illuminate\Http\Request;
 
 class ViajeController extends Controller
 {
-    // Listar todos los viajes del pasajero
     public function index(Request $request)
     {
         $viajes = Viaje::with('pasajero')
@@ -18,7 +18,6 @@ class ViajeController extends Controller
         return response()->json($viajes);
     }
 
-    // Buscar viaje por ID
     public function show(Request $request, $id)
     {
         $viaje = Viaje::with('pasajero')
@@ -28,7 +27,27 @@ class ViajeController extends Controller
         return response()->json($viaje);
     }
 
-    // Solicitar un viaje
+    public function estimar(Request $request)
+    {
+        $datos = $request->validate([
+            'distancia_km' => 'required|numeric|min:0.1|max:1000',
+        ]);
+
+        $tarifa = Tarifa::actual();
+
+        if (!$tarifa) {
+            return response()->json([
+                'message' => 'No hay una tarifa configurada'
+            ], 503);
+        }
+
+        return response()->json([
+            'distancia_km' => $datos['distancia_km'],
+            'precio_por_km' => $tarifa->precio_por_km,
+            'precio' => round($datos['distancia_km'] * $tarifa->precio_por_km, 2),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $datos = $request->validate([
@@ -41,13 +60,23 @@ class ViajeController extends Controller
             'distancia_km' => 'required|numeric|min:0.1|max:1000',
         ]);
 
-        // Tarifa provisional de L 15 por kilometro
-        $precio = round($datos['distancia_km'] * 15, 2);
+        $tarifa = Tarifa::actual();
+
+        if (!$tarifa) {
+            return response()->json([
+                'message' => 'No hay una tarifa configurada'
+            ], 503);
+        }
+
+        $precio = round($datos['distancia_km'] * $tarifa->precio_por_km, 2);
+        $comision = round($precio * $tarifa->comision_porcentaje / 100, 2);
 
         $viaje = Viaje::create([
             ...$datos,
             'pasajero_id' => $request->user()->id,
             'precio' => $precio,
+            'comision_plataforma' => $comision,
+            'ganancia_conductor' => round($precio - $comision, 2),
             'estado' => 'solicitado',
         ]);
 
@@ -57,7 +86,6 @@ class ViajeController extends Controller
         ], 201);
     }
 
-    // Actualizar estado del viaje (simulacion local)
     public function updateEstado(Request $request, $id)
     {
         abort_unless(app()->environment('local'), 403);
@@ -104,7 +132,6 @@ class ViajeController extends Controller
         ]);
     }
 
-    // Cancelar viaje
     public function cancelar(Request $request, $id)
     {
         $viaje = Viaje::where(
@@ -119,10 +146,13 @@ class ViajeController extends Controller
             ], 400);
         }
 
+        // Un viaje cancelado no genera comision ni ganancia
         $viaje->update([
             'estado' => 'cancelado',
             'cancelado_en' => now(),
             'cancelado_por' => 'pasajero',
+            'comision_plataforma' => null,
+            'ganancia_conductor' => null,
         ]);
 
         return response()->json([
