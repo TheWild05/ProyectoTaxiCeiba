@@ -31,6 +31,21 @@ class Conductor extends Model
         ];
     }
 
+    public function cambiarEstado(string $estado, ?string $motivo = null): void
+    {
+        $this->estado_aprobacion = $estado;
+        $this->motivo_estado = $motivo;
+        $this->revisado_por = auth()->id();
+        $this->revisado_en = now();
+
+        // Si ya no esta aprobado no puede quedar disponible
+        if ($estado !== 'aprobado') {
+            $this->disponible = false;
+        }
+
+        $this->save();
+    }
+
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');

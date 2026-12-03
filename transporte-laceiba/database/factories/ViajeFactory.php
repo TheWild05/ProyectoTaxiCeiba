@@ -11,18 +11,19 @@ class ViajeFactory extends Factory
 {
     public function definition(): array
     {
-        $km = fake()->randomFloat(2, 1, 15);
+        [$origen, $destino] = PuntosLaCeiba::dos();
+        $km = PuntosLaCeiba::kilometros($origen, $destino);
 
         return [
             'pasajero_id' => Usuario::factory(),
             'conductor_id' => null,
             'vehiculo_id' => null,
             'origen_texto' => fake()->streetAddress() . ', La Ceiba',
-            'origen_latitud' => fake()->randomFloat(7, 15.74, 15.80),
-            'origen_longitud' => fake()->randomFloat(7, -86.85, -86.76),
+            'origen_latitud' => $origen[0],
+            'origen_longitud' => $origen[1],
             'destino_texto' => fake()->streetAddress() . ', La Ceiba',
-            'destino_latitud' => fake()->randomFloat(7, 15.74, 15.80),
-            'destino_longitud' => fake()->randomFloat(7, -86.85, -86.76),
+            'destino_latitud' => $destino[0],
+            'destino_longitud' => $destino[1],
             'distancia_km' => $km,
             'estado' => 'solicitado',
             'precio' => round($km * 18, 2),

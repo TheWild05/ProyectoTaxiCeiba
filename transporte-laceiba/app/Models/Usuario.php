@@ -43,7 +43,6 @@ class Usuario extends Authenticatable
         ];
     }
 
-    // Relaciones (los modelos se crean después)
     public function conductor(): HasOne
     {
         return $this->hasOne(Conductor::class, 'usuario_id');

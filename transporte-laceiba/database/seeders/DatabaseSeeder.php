@@ -13,9 +13,11 @@ class DatabaseSeeder extends Seeder
             ConductorSeeder::class,
             VehiculoSeeder::class,
             MetodoPagoSeeder::class,
+            TarifaSeeder::class,
             ViajeSeeder::class,
             PagoSeeder::class,
             RetiroSeeder::class,
+            ViajeEnCursoSeeder::class,
         ]);
     }
 }

@@ -10,7 +10,6 @@ use Illuminate\Support\Str;
 
 class PagoController extends Controller
 {
-    // Listar pagos del pasajero
     public function index(Request $request)
     {
         $pagos = Pago::with('viaje')
@@ -22,7 +21,6 @@ class PagoController extends Controller
         return response()->json($pagos);
     }
 
-    // Buscar pago por ID
     public function show(Request $request, $id)
     {
         $pago = Pago::with('viaje')
@@ -34,7 +32,6 @@ class PagoController extends Controller
         return response()->json($pago);
     }
 
-    // Registrar pago simulado
     public function store(Request $request)
     {
         abort_unless(app()->environment('local'), 403);
@@ -78,7 +75,6 @@ class PagoController extends Controller
         ], 201);
     }
 
-    // Actualizar estado del pago simulado
     public function updateEstado(Request $request, $id)
     {
         abort_unless(app()->environment('local'), 403);

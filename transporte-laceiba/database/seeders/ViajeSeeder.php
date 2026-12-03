@@ -25,12 +25,10 @@ class ViajeSeeder extends Seeder
             ];
         })->create();
 
-        // Cancelados
         Viaje::factory()->count(5)->cancelado()->state(fn () => [
             'pasajero_id' => $pasajeros->random()->id,
         ])->create();
 
-        // recien solitcitado
         Viaje::factory()->count(3)->state(fn () => [
             'pasajero_id' => $pasajeros->random()->id,
         ])->create();

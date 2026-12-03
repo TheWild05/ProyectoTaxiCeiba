@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 
 class RetiroController extends Controller
 {
-    // Listar retiros
     public function index()
     {
         abort_unless(app()->environment('local'), 403);
@@ -18,7 +17,6 @@ class RetiroController extends Controller
         return response()->json($retiros);
     }
 
-    // Buscar retiro por ID
     public function show($id)
     {
         abort_unless(app()->environment('local'), 403);
@@ -28,7 +26,6 @@ class RetiroController extends Controller
         return response()->json($retiro);
     }
 
-    // Solicitar retiro simulado
     public function store(Request $request)
     {
         abort_unless(app()->environment('local'), 403);
@@ -50,7 +47,6 @@ class RetiroController extends Controller
         ], 201);
     }
 
-    // Actualizar estado del retiro
     public function updateEstado(Request $request, $id)
     {
         abort_unless(app()->environment('local'), 403);
