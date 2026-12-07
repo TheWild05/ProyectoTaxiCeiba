@@ -46,6 +46,26 @@ class Conductor extends Model
         $this->save();
     }
 
+    // Ganancias de viajes finalizados y cobrados (un reembolso lo absorbe la plataforma)
+    public function gananciasCobradas(): float
+    {
+        return (float) $this->viajes()
+            ->where('estado', 'finalizado')
+            ->whereHas('pagos', fn ($consulta) => $consulta->whereIn('estado', ['aprobado', 'reembolsado']))
+            ->sum('ganancia_conductor');
+    }
+
+    // Retiros que ya descuentan del saldo (todos menos los rechazados)
+    public function totalRetirado(): float
+    {
+        return (float) $this->retiros()->where('estado', '!=', 'rechazado')->sum('monto');
+    }
+
+    public function saldo(): float
+    {
+        return round($this->gananciasCobradas() - $this->totalRetirado(), 2);
+    }
+
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');

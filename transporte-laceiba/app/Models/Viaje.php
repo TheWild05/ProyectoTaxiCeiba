@@ -75,4 +75,14 @@ class Viaje extends Model
     {
         return $this->hasMany(Pago::class, 'viaje_id');
     }
+
+    public function calificaciones(): HasMany
+    {
+        return $this->hasMany(Calificacion::class, 'viaje_id');
+    }
+
+    public function reclamos(): HasMany
+    {
+        return $this->hasMany(Reclamo::class, 'viaje_id');
+    }
 }

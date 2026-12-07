@@ -3,12 +3,19 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConductorController;
+use App\Http\Controllers\Api\EstadoController;
+use App\Http\Controllers\Api\MetodoPagoController;
 use App\Http\Controllers\Api\OtpController;
 use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\PagoController;
+use App\Http\Controllers\Api\ReclamoController;
 use App\Http\Controllers\Api\RetiroController;
 use App\Http\Controllers\Api\SolicitudController;
 use App\Http\Controllers\UsuarioController;
+
+// Estado del sistema, para el monitoreo
+Route::get('/estado', EstadoController::class)
+    ->middleware('throttle:60,1');
 
 Route::get('/prueba', function () {
     return response()->json([
@@ -69,7 +76,19 @@ Route::post('/register', [AuthController::class, 'register'])
 
         Route::post('/pagos', [PagoController::class, 'store']);
 
-        Route::patch('/pagos/{id}/estado', [PagoController::class, 'updateEstado']);
+        // TARJETAS GUARDADAS
+        Route::get('/tarjetas', [MetodoPagoController::class, 'index']);
+
+        Route::post('/tarjetas', [MetodoPagoController::class, 'store']);
+
+        Route::patch('/tarjetas/{id}/predeterminada', [MetodoPagoController::class, 'predeterminada']);
+
+        Route::delete('/tarjetas/{id}', [MetodoPagoController::class, 'destroy']);
+
+        // RECLAMOS (el admin los atiende y reembolsa desde Filament)
+        Route::get('/reclamos', [ReclamoController::class, 'index']);
+
+        Route::post('/reclamos', [ReclamoController::class, 'store']);
 
     });
 
@@ -77,14 +96,18 @@ Route::post('/register', [AuthController::class, 'register'])
 
         Route::get('/solicitudes', [SolicitudController::class, 'index']);
 
+        // SALDO Y CUENTA BANCARIA
+        Route::get('/saldo', [RetiroController::class, 'saldo']);
+
+        Route::put('/cuenta-bancaria', [RetiroController::class, 'guardarCuenta']);
+
+        // RETIROS (el admin los aprueba y marca como pagados desde Filament)
+        Route::get('/retiros', [RetiroController::class, 'index']);
+
+        Route::get('/retiros/{id}', [RetiroController::class, 'show']);
+
+        Route::post('/retiros', [RetiroController::class, 'store']);
+
     });
-
-    Route::get('/retiros', [RetiroController::class, 'index']);
-
-    Route::get('/retiros/{id}', [RetiroController::class, 'show']);
-
-    Route::post('/retiros', [RetiroController::class, 'store']);
-
-    Route::patch('/retiros/{id}/estado', [RetiroController::class, 'updateEstado']);
 
 });

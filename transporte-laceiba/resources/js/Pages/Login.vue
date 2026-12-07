@@ -20,12 +20,12 @@ const iniciarSesion = async () => {
             password: password.value,
         });
 
-        // Guardamos el token que nos da la API para usarlo en las siguientes peticiones
+        
         localStorage.setItem('token', respuesta.data.token);
 
         router.push('/Inicio');
     } catch (e) {
-        // Si la API manda un mensaje (por ejemplo "Credenciales incorrectas") lo mostramos
+  
         error.value = e.response?.data?.message ?? 'No fue posible iniciar sesión.';
         console.error(e);
     } finally {
@@ -72,6 +72,15 @@ const iniciarSesion = async () => {
                 :loading="cargando"
               >
                 Ingresar
+              </v-btn>
+
+              <v-btn
+                variant="text"
+                block
+                class="mt-2"
+                to="/Registro"
+              >
+                Crear cuenta
               </v-btn>
             </v-form>
           </v-card-text>

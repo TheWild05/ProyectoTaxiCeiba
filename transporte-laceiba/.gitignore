@@ -8,6 +8,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/app/respaldos
 /vendor
 .env
 .env.backup

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Tarifa;
 use App\Models\Viaje;
+use App\Services\CobroViaje;
 use Illuminate\Http\Request;
 
 class ViajeController extends Controller
@@ -126,10 +127,20 @@ class ViajeController extends Controller
 
         $viaje->save();
 
-        return response()->json([
+        $respuesta = [
             'message' => 'Estado actualizado correctamente',
             'viaje' => $viaje
-        ]);
+        ];
+
+        // Al finalizar el viaje se cobra a la tarjeta predeterminada del pasajero
+        if ($viaje->estado === 'finalizado') {
+            $cobro = app(CobroViaje::class)->cobrar($viaje);
+
+            $respuesta['pago'] = $cobro['pago'];
+            $respuesta['mensaje_pago'] = $cobro['mensaje'];
+        }
+
+        return response()->json($respuesta);
     }
 
     public function cancelar(Request $request, $id)

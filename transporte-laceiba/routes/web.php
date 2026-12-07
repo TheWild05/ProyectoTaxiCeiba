@@ -14,3 +14,15 @@ Route::get('/Login', function () {
 Route::get('/Inicio', function () {
     return view('app');
 });
+
+Route::get('/Registro', function () {
+    return view('app');
+});
+
+Route::get('/Buscar', function () {
+    return view('app');
+});
+
+Route::get('/Solicitudes', function () {
+    return view('app');
+});

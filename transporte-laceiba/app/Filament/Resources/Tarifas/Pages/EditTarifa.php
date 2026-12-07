@@ -13,7 +13,9 @@ class EditTarifa extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            // La tarifa activa no se puede borrar
+            DeleteAction::make()
+                ->hidden(fn () => $this->record->activa),
         ];
     }
 }

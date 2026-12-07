@@ -22,6 +22,17 @@ class RetirosTable
                     ->prefix('L ')
                     ->numeric(2)
                     ->sortable(),
+                TextColumn::make('conductor.banco')
+                    ->label('Banco')
+                    ->placeholder('-'),
+                TextColumn::make('conductor.numero_cuenta')
+                    ->label('Cuenta')
+                    ->placeholder('-')
+                    ->copyable(),
+                TextColumn::make('conductor.titular_cuenta')
+                    ->label('Titular')
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('estado')
                     ->label('Estado')
                     ->badge()

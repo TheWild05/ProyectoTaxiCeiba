@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
 
-// Busca todos los archivos .vue dentro de la carpeta Pages
 const paginas = import.meta.glob('./Pages/**/*.vue');
 
 // Convierte cada archivo en una ruta. Ejemplo: Pages/Login.vue -> /Login
