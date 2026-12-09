@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Conductor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ConductorController extends Controller
 {
+    // BUSCAR CONDUCTORES CERCANOS
     public function index(Request $request)
     {
         $datos = $request->validate([
@@ -15,16 +17,15 @@ class ConductorController extends Controller
             'lng' => 'required|numeric|between:-180,180',
         ]);
 
-        // Distancia en km entre el punto de inicio y cada conductor (fórmula de Haversine)
+        // Calcular distancia entre el pasajero y los conductores
         $distancia = '(6371 * acos(least(1, cos(radians(?)) * cos(radians(latitud))
             * cos(radians(longitud) - radians(?)) + sin(radians(?)) * sin(radians(latitud)))))';
 
-        $conductores = Conductor::with([
-                'usuario:id,nombre',
-                'vehiculos' => fn ($consulta) => $consulta->where('activo', true),
-            ])
-            ->selectRaw("conductores.*, $distancia as distancia_km", [
-                $datos['lat'], $datos['lng'], $datos['lat'],
+        $conductores = Conductor::query()
+            ->selectRaw("$distancia as distancia_km", [
+                $datos['lat'],
+                $datos['lng'],
+                $datos['lat'],
             ])
             ->where('estado_aprobacion', 'aprobado')
             ->where('disponible', true)
@@ -34,25 +35,88 @@ class ConductorController extends Controller
             ->limit(10)
             ->get();
 
-        // Solo se devuelven los datos que el pasajero necesita ver
-        $lista = $conductores->map(function ($conductor) {
-            $vehiculo = $conductor->vehiculos->first();
-
-            return [
-                'id' => $conductor->id,
-                'nombre' => $conductor->usuario->nombre,
-                'distancia_km' => round($conductor->distancia_km, 1),
-                'vehiculo' => $vehiculo ? [
-                    'marca' => $vehiculo->marca,
-                    'modelo' => $vehiculo->modelo,
-                    'color' => $vehiculo->color,
-                    'placa' => $vehiculo->placa,
-                ] : null,
-            ];
-        });
+        $lista = $conductores->map(fn ($conductor) => [
+            'distancia_km' => round((float) $conductor->distancia_km, 1),
+        ]);
 
         return response()->json([
             'conductores' => $lista,
         ], 200);
+    }
+
+    // ACTUALIZAR DISPONIBILIDAD DEL CONDUCTOR
+    public function disponibilidad(Request $request)
+    {
+        $datos = $request->validate([
+            'disponible' => 'required|boolean',
+        ]);
+
+        return DB::transaction(function () use ($request, $datos) {
+
+            $conductor = $request->user()
+                ->conductor()
+                ->lockForUpdate()
+                ->first();
+
+            if (!$conductor) {
+                return response()->json([
+                    'message' => 'Conductor no encontrado',
+                ], 404);
+            }
+
+            if ($datos['disponible'] &&
+                $conductor->estado_aprobacion !== 'aprobado') {
+
+                return response()->json([
+                    'message' => 'Tu cuenta aún no está aprobada',
+                ], 403);
+            }
+
+            $conductor->disponible = $datos['disponible'];
+            $conductor->save();
+
+            return response()->json([
+                'message' => 'Disponibilidad actualizada correctamente',
+                'disponible' => (bool) $conductor->disponible,
+            ], 200);
+        });
+    }
+
+    // ACTUALIZAR UBICACION DEL CONDUCTOR
+    public function ubicacion(Request $request)
+    {
+        $datos = $request->validate([
+            'latitud' => 'required|numeric|between:-90,90',
+            'longitud' => 'required|numeric|between:-180,180',
+        ]);
+
+        return DB::transaction(function () use ($request, $datos) {
+
+            $conductor = $request->user()
+                ->conductor()
+                ->lockForUpdate()
+                ->first();
+
+            if (!$conductor ||
+                $conductor->estado_aprobacion !== 'aprobado') {
+
+                return response()->json([
+                    'message' => 'Conductor no autorizado',
+                ], 403);
+            }
+
+            $conductor->latitud = $datos['latitud'];
+            $conductor->longitud = $datos['longitud'];
+            $conductor->ubicacion_actualizada_en = now();
+
+            $conductor->save();
+
+            return response()->json([
+                'message' => 'Ubicación actualizada correctamente',
+                'latitud' => $conductor->latitud,
+                'longitud' => $conductor->longitud,
+                'ubicacion_actualizada_en' => $conductor->ubicacion_actualizada_en,
+            ], 200);
+        });
     }
 }
