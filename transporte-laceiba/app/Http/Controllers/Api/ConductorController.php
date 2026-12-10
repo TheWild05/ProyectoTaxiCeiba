@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Conductor;
+use App\Services\AsignacionViaje;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -18,19 +18,16 @@ class ConductorController extends Controller
         ]);
 
         // Calcular distancia entre el pasajero y los conductores
-        $distancia = '(6371 * acos(least(1, cos(radians(?)) * cos(radians(latitud))
-            * cos(radians(longitud) - radians(?)) + sin(radians(?)) * sin(radians(latitud)))))';
+        $distancia = '(6371 * acos(greatest(-1, least(1, cos(radians(?)) * cos(radians(latitud))
+            * cos(radians(longitud) - radians(?)) + sin(radians(?)) * sin(radians(latitud))))))';
 
-        $conductores = Conductor::query()
+        // Solo los conductores que la asignacion automatica podria elegir
+        $conductores = app(AsignacionViaje::class)->elegibles()
             ->selectRaw("$distancia as distancia_km", [
                 $datos['lat'],
                 $datos['lng'],
                 $datos['lat'],
             ])
-            ->where('estado_aprobacion', 'aprobado')
-            ->where('disponible', true)
-            ->whereNotNull('latitud')
-            ->whereNotNull('longitud')
             ->orderBy('distancia_km')
             ->limit(10)
             ->get();

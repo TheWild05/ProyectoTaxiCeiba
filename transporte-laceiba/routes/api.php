@@ -138,6 +138,11 @@ Route::middleware('auth:sanctum')->group(function () {
             ConductorController::class, 'ubicacion'
         ])->middleware('throttle:60,1');
 
+        // VIAJE ACTIVO DEL CONDUCTOR
+        Route::get('/conductor/viaje-actual', [
+            ViajeController::class, 'viajeActual'
+        ]);
+
         // SOLICITUDES DE VIAJES
         Route::get('/solicitudes', [SolicitudController::class, 'index']);
 

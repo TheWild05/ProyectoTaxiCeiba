@@ -245,6 +245,35 @@ class ViajeController extends Controller
             'minutos' => 'nullable|integer|min:1',
         ]);
 
+        // UN PASAJERO NO PUEDE TENER DOS VIAJES ACTIVOS
+        $viajeActivo = Viaje::where('pasajero_id', $request->user()->id)
+            ->whereIn('estado', [
+                'solicitado',
+                'aceptado',
+                'en_camino',
+                'en_curso',
+            ])->exists();
+
+        if ($viajeActivo) {
+            return response()->json([
+                'message' => 'Ya tienes un viaje activo',
+            ], 409);
+        }
+
+        // LA RUTA NUNCA ES MAS CORTA QUE LA LINEA RECTA
+        $lineaRecta = $this->calcularDistancia(
+            (float) $datos['origen_latitud'],
+            (float) $datos['origen_longitud'],
+            (float) $datos['destino_latitud'],
+            (float) $datos['destino_longitud']
+        );
+
+        if ($datos['distancia_km'] < $lineaRecta * 0.95) {
+            return response()->json([
+                'message' => 'La distancia no coincide con el origen y el destino',
+            ], 422);
+        }
+
         $tarifa = Tarifa::actual();
 
         if (!$tarifa) {
@@ -286,6 +315,56 @@ class ViajeController extends Controller
                 ? $estadoAsignacion
                 : null,
         ], 201);
+    }
+
+    // CONSULTAR EL VIAJE ACTIVO DEL CONDUCTOR
+    public function viajeActual(Request $request)
+    {
+        $conductor = $request->user()->conductor;
+
+        if (!$conductor ||
+            $conductor->estado_aprobacion !== 'aprobado') {
+
+            return response()->json([
+                'message' => 'Conductor no autorizado',
+            ], 403);
+        }
+
+        $viaje = Viaje::with('pasajero:id,nombre')
+            ->where('conductor_id', $conductor->id)
+            ->whereIn('estado', [
+                'aceptado',
+                'en_camino',
+                'en_curso',
+            ])
+            ->latest('aceptado_en')
+            ->first();
+
+        if (!$viaje) {
+            return response()->json([
+                'viaje' => null,
+            ], 200);
+        }
+
+        return response()->json([
+            'viaje' => [
+                'id' => $viaje->id,
+                'estado' => $viaje->estado,
+                'pasajero' => $viaje->pasajero?->nombre,
+                'origen_texto' => $viaje->origen_texto,
+                'origen_latitud' => (float) $viaje->origen_latitud,
+                'origen_longitud' => (float) $viaje->origen_longitud,
+                'destino_texto' => $viaje->destino_texto,
+                'destino_latitud' => (float) $viaje->destino_latitud,
+                'destino_longitud' => (float) $viaje->destino_longitud,
+                'distancia_km' => (float) $viaje->distancia_km,
+                'precio' => (float) $viaje->precio,
+                'ganancia_conductor' => (float) $viaje->ganancia_conductor,
+                'aceptado_en' => $viaje->aceptado_en,
+                'llegada_en' => $viaje->llegada_en,
+                'iniciado_en' => $viaje->iniciado_en,
+            ],
+        ], 200);
     }
 
     // REGISTRAR LLEGADA DEL CONDUCTOR

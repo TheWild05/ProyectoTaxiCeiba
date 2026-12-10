@@ -262,6 +262,13 @@ class AuthController extends Controller
     // CERRAR SESION
     public function logout(Request $request)
     {
+        // UN CONDUCTOR SIN SESION NO DEBE RECIBIR OFERTAS
+        if ($request->user()->rol === 'conductor') {
+            $request->user()->conductor?->update([
+                'disponible' => false,
+            ]);
+        }
+
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([

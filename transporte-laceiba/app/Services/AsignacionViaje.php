@@ -11,14 +11,22 @@ class AsignacionViaje
 {
     private const TIEMPO_RESPUESTA = 30;
 
+    // MINUTOS MAXIMOS SIN ACTUALIZAR LA UBICACION
+    public const UBICACION_MAXIMA_MINUTOS = 5;
+
     // CONDUCTORES QUE PUEDEN RECIBIR VIAJES
-    private function elegibles()
+    public function elegibles()
     {
         return Conductor::query()
             ->where('estado_aprobacion', 'aprobado')
             ->where('disponible', true)
             ->whereNotNull('latitud')
             ->whereNotNull('longitud')
+            ->where(
+                'ubicacion_actualizada_en',
+                '>=',
+                now()->subMinutes(self::UBICACION_MAXIMA_MINUTOS)
+            )
             ->whereHas('usuario', function ($consulta) {
                 $consulta->where('estado', 'activo')
                     ->where('rol', 'conductor');
