@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Calificacion;
 use App\Models\Cupon;
 use App\Models\Tarifa;
 use App\Models\Viaje;
@@ -172,6 +173,11 @@ class ViajeController extends Controller
             'tiempo_estimado_llegada_minutos' => $tiempoEstimado,
 
             'objetivo_llegada' => $objetivoLlegada,
+
+            // El pasajero ya califico este viaje
+            'calificado' => Calificacion::where('viaje_id', $viaje->id)
+                ->where('calificador_id', $viaje->pasajero_id)
+                ->exists(),
         ];
     }
 
@@ -277,6 +283,14 @@ class ViajeController extends Controller
             return response()->json([
                 'message' => 'Ya tienes un viaje activo',
             ], 409);
+        }
+
+        // SIN TARJETA GUARDADA NO SE PUEDE PEDIR UN VIAJE
+        if (!$request->user()->metodosPago()->exists()) {
+            return response()->json([
+                'message' => 'Agrega una tarjeta para poder pedir un viaje',
+                'sin_tarjeta' => true,
+            ], 422);
         }
 
         // LA RUTA NUNCA ES MAS CORTA QUE LA LINEA RECTA

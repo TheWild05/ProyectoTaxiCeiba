@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 import { formatearMonto } from '../formato';
 import { COLORES, crearMapa, crearMarca } from '../mapa';
@@ -89,7 +90,7 @@ const cargarDatos = async () => {
         nombre.value = perfil.data.usuario.nombre;
 
         if (perfil.data.usuario.rol !== 'conductor') {
-            router.push('/Inicio');
+            router.push('/Buscar');
             return;
         }
 
@@ -137,12 +138,8 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Mi panel</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/Inicio">Inicio</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp />
+
 
     <v-main>
       <div ref="contenedor" class="mapa"></div>

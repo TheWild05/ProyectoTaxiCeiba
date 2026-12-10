@@ -49,7 +49,7 @@ class AlertasEmergencia extends TableWidget
             ->recordActions([
                 Action::make('verViaje')
                     ->label('Ver viaje')
-                    ->url(fn ($record) => ViajeResource::getUrl('edit', [
+                    ->url(fn ($record) => ViajeResource::getUrl('view', [
                         'record' => $record->data['viaje_id'],
                     ])),
 

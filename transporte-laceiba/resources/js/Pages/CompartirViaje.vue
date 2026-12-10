@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 
 const route = useRoute();
@@ -22,7 +23,7 @@ const alertaEnviada = ref(null);
 const puedeCompartir = typeof navigator.share === 'function';
 
 const enlaceWhatsapp = computed(() => {
-    const texto = 'Sigue mi viaje en Transporte La Ceiba: ' + enlace.value;
+    const texto = 'Sigue mi viaje en CeibaGo: ' + enlace.value;
     return 'https://wa.me/?text=' + encodeURIComponent(texto);
 });
 
@@ -56,7 +57,7 @@ const copiarEnlace = async () => {
 const compartir = async () => {
     try {
         await navigator.share({
-            title: 'Mi viaje en Transporte La Ceiba',
+            title: 'Mi viaje en CeibaGo',
             text: 'Sigue mi viaje en tiempo real:',
             url: enlace.value,
         });
@@ -102,12 +103,7 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Compartir viaje</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" :to="'/EsperaViaje?id=' + idViaje">Volver</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Compartir viaje" />
 
     <v-main>
       <div class="contenido">
@@ -151,7 +147,7 @@ onMounted(() => {
 
         <p class="titulo-seccion">Emergencia</p>
         <p class="texto-secundario mb-3">
-          Avisa al equipo de Transporte La Ceiba que estás en peligro. Si es grave, llama también al 911.
+          Avisa al equipo de CeibaGo que estás en peligro. Si es grave, llama también al 911.
         </p>
 
         <v-btn

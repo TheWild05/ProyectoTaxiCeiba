@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 import { ESTADOS_ACTIVOS, claseEstado, formatearFecha, formatearMonto, textoEstado } from '../formato';
 
@@ -42,12 +43,7 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Mis viajes</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/Inicio">Inicio</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Mis viajes" />
 
     <v-main>
       <div class="contenido">
@@ -94,6 +90,7 @@ onMounted(() => {
 
             <template v-if="viaje.estado === 'finalizado'">
               <v-btn
+                v-if="!viaje.calificado"
                 size="small"
                 variant="text"
                 color="oscuro"
@@ -101,6 +98,7 @@ onMounted(() => {
               >
                 Calificar
               </v-btn>
+              <span v-else class="texto-secundario">Calificado</span>
               <v-btn size="small" variant="text" color="oscuro" :to="'/Reclamos?viaje=' + viaje.id">
                 Reclamar
               </v-btn>

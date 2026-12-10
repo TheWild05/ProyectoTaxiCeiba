@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 import { formatearMonto } from '../formato';
 import { COLORES, crearMapa, crearMarca, dibujarRuta, encuadrar, pedirRuta } from '../mapa';
@@ -195,12 +196,7 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Solicitudes</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/InicioConductor">Mi panel</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Solicitudes" />
 
     <v-main>
       <div ref="contenedor" class="mapa"></div>

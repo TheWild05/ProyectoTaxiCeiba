@@ -7,6 +7,7 @@ use Illuminate\Database\Seeder;
 
 class UsuarioSeeder extends Seeder
 {
+    // Solo el administrador. Los demás usuarios se registran desde la aplicación
     public function run(): void
     {
         Usuario::factory()->administrador()->create([
@@ -14,8 +15,5 @@ class UsuarioSeeder extends Seeder
             'email' => 'wildom0519@gmail.com',
             'telefono' => '94613578',
         ]);
-
-        Usuario::factory()->count(5)->conductor()->create();
-        Usuario::factory()->count(20)->create();
     }
 }

@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
 
         <div v-else-if="viaje">
           <div class="fila">
-            <strong>Transporte La Ceiba</strong>
+            <strong>CeibaGo</strong>
             <span :class="['chip', claseEstado(viaje.estado)]">{{ textoEstado(viaje.estado) }}</span>
           </div>
 

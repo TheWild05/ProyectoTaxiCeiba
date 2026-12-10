@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 import { formatearFecha, formatearMonto } from '../formato';
 
@@ -58,12 +59,7 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Ganancias</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/InicioConductor">Mi panel</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Ganancias" />
 
     <v-main>
       <div class="contenido">

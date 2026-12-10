@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 import { formatearFecha, formatearMonto } from '../formato';
 
@@ -162,12 +163,7 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Pagos</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/Inicio">Inicio</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Pagos" />
 
     <v-main>
       <v-tabs v-model="pestana" grow color="oscuro">

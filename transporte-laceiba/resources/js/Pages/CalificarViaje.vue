@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 
 const route = useRoute();
@@ -15,13 +16,14 @@ const comentario = ref('');
 const enviando = ref(false);
 const error = ref(null);
 const calificado = ref(false);
+const yaCalificado = ref(false);
 
 const idViaje = route.query.id;
 
 // A dónde regresa al terminar. Solo se aceptan páginas de la aplicación
 const volver = computed(() => {
     const ruta = route.query.volver;
-    return typeof ruta === 'string' && /^\/[A-Za-z]+$/.test(ruta) ? ruta : '/Inicio';
+    return typeof ruta === 'string' && /^\/[A-Za-z]+$/.test(ruta) ? ruta : '/Buscar';
 });
 
 const enviar = async () => {
@@ -39,6 +41,12 @@ const enviar = async () => {
         calificado.value = true;
     } catch (e) {
         if (sesionVencida(e, router)) return;
+
+        // 409: ese viaje ya tiene tu calificación
+        if (e.response?.status === 409) {
+            yaCalificado.value = true;
+            return;
+        }
 
         error.value = mensajeError(e, 'No fue posible guardar la calificación.');
     } finally {
@@ -60,12 +68,7 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Calificar viaje</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" :to="volver">Volver</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Calificar viaje" />
 
     <v-main>
       <div class="contenido">
@@ -73,7 +76,12 @@ onMounted(() => {
           {{ error }}
         </v-alert>
 
-        <div v-if="calificado">
+        <div v-if="yaCalificado">
+          <p class="mb-3">Ya calificaste este viaje.</p>
+          <v-btn block color="primary" :to="volver">Continuar</v-btn>
+        </div>
+
+        <div v-else-if="calificado">
           <div class="exito">Gracias. Tu calificación quedó registrada.</div>
           <v-btn block color="primary" :to="volver">Continuar</v-btn>
         </div>

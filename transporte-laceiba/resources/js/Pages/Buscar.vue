@@ -2,8 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
-import { formatearMonto } from '../formato';
+import { ESTADOS_ACTIVOS, formatearMonto } from '../formato';
 import {
     COLORES, crearMapa, crearMarca, dentroDeZona, dibujarRuta,
     distanciaRecta, pedirRuta,
@@ -37,6 +38,8 @@ const pidiendo = ref(false);
 const mensaje = ref(null);
 const error = ref(null);
 const tieneViajeActivo = ref(false);
+const sinTarjeta = ref(false);
+const viajeActivo = ref(null);
 
 const paso = computed(() => {
     if (!origen.value) return 'origen';
@@ -309,6 +312,7 @@ const pedirViaje = async () => {
     pidiendo.value = true;
     error.value = null;
     tieneViajeActivo.value = false;
+    sinTarjeta.value = false;
 
     const datos = {
         origen_texto: origen.value.texto.slice(0, 200),
@@ -330,9 +334,20 @@ const pedirViaje = async () => {
         if (sesionVencida(e, router)) return;
 
         tieneViajeActivo.value = e.response?.status === 409;
+        sinTarjeta.value = e.response?.data?.sin_tarjeta === true;
         error.value = mensajeError(e, 'No fue posible pedir el viaje.');
     } finally {
         pidiendo.value = false;
+    }
+};
+
+// Si el pasajero ya tiene un viaje en curso se le avisa arriba del mapa
+const buscarViajeActivo = async () => {
+    try {
+        const respuesta = await api.get('/viajes', encabezados);
+        viajeActivo.value = respuesta.data.find((v) => ESTADOS_ACTIVOS.includes(v.estado)) ?? null;
+    } catch (e) {
+        sesionVencida(e, router);
     }
 };
 
@@ -344,6 +359,8 @@ onMounted(() => {
 
     mapa = crearMapa(contenedor.value);
     mapa.on('click', alTocarMapa);
+
+    buscarViajeActivo();
 });
 
 onBeforeUnmount(() => {
@@ -355,21 +372,27 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Pedir viaje</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/Inicio">Inicio</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp />
+
 
     <v-main>
       <div ref="contenedor" class="mapa"></div>
 
       <div class="contenido">
+        <div v-if="viajeActivo" class="aviso tarjeta">
+          <span>Tienes un viaje en curso.</span>
+          <v-btn size="small" variant="outlined" color="oscuro" :to="`/EsperaViaje?id=${viajeActivo.id}`">
+            Ver viaje
+          </v-btn>
+        </div>
+
         <v-alert v-if="error" color="error" class="mb-3">
           {{ error }}
           <div v-if="tieneViajeActivo" class="mt-2">
             <v-btn size="small" variant="outlined" to="/EsperaViaje">Ver mi viaje</v-btn>
+          </div>
+          <div v-if="sinTarjeta" class="mt-2">
+            <v-btn size="small" variant="outlined" to="/Tarjetas">Agregar tarjeta</v-btn>
           </div>
         </v-alert>
 

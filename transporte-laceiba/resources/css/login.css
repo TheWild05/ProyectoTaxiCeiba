@@ -1,0 +1,44 @@
+.pagina {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.logo {
+  display: block;
+  width: 170px;
+  max-width: 60%;
+  margin: 0 auto 20px;
+}
+
+.caja {
+  padding: 20px;
+  border-radius: 4px;
+}
+
+.titulo-caja {
+  font-size: 18px;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+
+.acciones {
+  margin-top: 8px;
+}
+
+.separador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: #616161;
+  font-size: 13px;
+}
+
+.separador::before,
+.separador::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #E0E0E0;
+}

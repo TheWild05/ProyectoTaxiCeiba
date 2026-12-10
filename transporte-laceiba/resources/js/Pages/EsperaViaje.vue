@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../plugins/axios';
+import BarraApp from '../components/BarraApp.vue';
 import { mensajeError, sesionVencida } from '../errores';
 import { ESTADOS_ACTIVOS, claseEstado, formatearMonto, textoEstado } from '../formato';
 import { COLORES, crearMapa, crearMarca, dibujarRuta, encuadrar, pedirRuta } from '../mapa';
@@ -179,12 +180,7 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
-    <v-app-bar>
-      <v-app-bar-title class="titulo-barra">Mi viaje</v-app-bar-title>
-      <template #append>
-        <v-btn variant="text" to="/Inicio">Inicio</v-btn>
-      </template>
-    </v-app-bar>
+    <BarraApp titulo="Mi viaje" />
 
     <v-main>
       <div ref="contenedor" class="mapa"></div>
@@ -226,9 +222,10 @@ onBeforeUnmount(() => {
 
           <div v-if="viaje.estado === 'finalizado'">
             <p class="mb-3">Tu viaje terminó. Gracias por viajar con nosotros.</p>
-            <v-btn block color="primary" :to="`/CalificarViaje?id=${viaje.id}&volver=/MisViajes`">
+            <v-btn v-if="!viaje.calificado" block color="primary" :to="`/CalificarViaje?id=${viaje.id}&volver=/MisViajes`">
               Calificar viaje
             </v-btn>
+            <p v-else class="texto-secundario">Ya calificaste este viaje.</p>
           </div>
 
           <div v-if="viaje.estado === 'cancelado'">

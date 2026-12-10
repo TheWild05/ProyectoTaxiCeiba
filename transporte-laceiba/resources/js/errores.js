@@ -22,8 +22,21 @@ export const mensajeError = (e, porDefecto) => {
     return datos?.message ?? porDefecto;
 };
 
-// Si el token ya no sirve, se borra y se vuelve al login
+// Si el token ya no sirve, se borra y se vuelve al login.
+// Si el usuario entró a una pantalla de otro rol, se le manda a la suya
 export const sesionVencida = (e, router) => {
+    const mensaje = e.response?.data?.message ?? '';
+
+    if (e.response?.status === 403 && mensaje === 'Acceso exclusivo para pasajeros') {
+        router.push('/InicioConductor');
+        return true;
+    }
+
+    if (e.response?.status === 403 && mensaje === 'Acceso exclusivo para conductores') {
+        router.push('/Buscar');
+        return true;
+    }
+
     if (e.response?.status !== 401) return false;
 
     localStorage.removeItem('token');

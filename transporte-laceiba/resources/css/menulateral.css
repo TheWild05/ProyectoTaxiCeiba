@@ -1,0 +1,39 @@
+.cabecera {
+  background: #0B3D20;
+  padding: 20px 16px;
+}
+
+.cabecera .marca {
+  color: #00FF7F;
+  font-size: 18px;
+}
+
+.datos {
+  margin-top: 16px;
+}
+
+.nombre {
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.correo {
+  color: #E0E0E0;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+/* Número de avisos sin leer */
+.contador {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #EF6C00;
+  color: #FFFFFF;
+  font-size: 12px;
+}
+
+.pie {
+  padding: 16px;
+}

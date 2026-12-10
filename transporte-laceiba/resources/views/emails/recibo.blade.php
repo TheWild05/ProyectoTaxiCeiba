@@ -40,6 +40,6 @@
         </tr>
     </table>
 
-    <p style="font-size: 13px; color: #666;">Transporte La Ceiba</p>
+    <p style="font-size: 13px; color: #666;">CeibaGo</p>
 </body>
 </html>

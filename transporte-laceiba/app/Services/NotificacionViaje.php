@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\AvisoViaje;
 use App\Models\Viaje;
 use App\Notifications\EstadoViajeNotification;
 use Illuminate\Support\Facades\Schema;
@@ -50,7 +51,7 @@ class NotificacionViaje
             $mensaje
         ));
 
-        // SIMULAR CORREOS MEDIANTE EL LOG
+        // CORREO AL PASAJERO
         // EL RECIBO FINAL YA LO ENVIA COBROVIAJE
         if (
             $pasajero->email &&
@@ -66,13 +67,7 @@ class NotificacionViaje
 
                 try {
 
-                    Mail::mailer('log')->raw(
-                        $mensaje,
-                        function ($correo) use ($email) {
-                            $correo->to($email)
-                                ->subject('Transporte La Ceiba');
-                        }
-                    );
+                    Mail::to($email)->send(new AvisoViaje($mensaje));
 
                 } catch (\Throwable $e) {
                     report($e);

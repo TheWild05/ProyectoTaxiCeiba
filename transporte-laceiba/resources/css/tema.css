@@ -21,6 +21,48 @@
   font-weight: 500;
 }
 
+/* Botón sin usar: se ve gris, no verde apagado */
+.v-btn.v-btn--disabled {
+  opacity: 1;
+  background-color: #E0E0E0 !important;
+  color: #9E9E9E !important;
+}
+
+/* Boton de las tres barras que abre el menu lateral */
+.boton-menu {
+  color: #00FF7F;
+}
+
+.icono-menu {
+  width: 24px;
+  height: 24px;
+}
+
+/* Aviso con un boton a la derecha */
+.aviso {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+}
+
+/* Icono y nombre de la marca en la barra */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.icono-carro {
+  height: 22px;
+  width: auto;
+}
+
 /* Contenido centrado, angosto en computadora y a todo el ancho en celular */
 .contenido {
   max-width: 600px;

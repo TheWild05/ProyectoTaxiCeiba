@@ -9,7 +9,7 @@ Route::get('/', function () {
 // Páginas de Vue: todas cargan app.blade.php y vue-router decide qué componente mostrar
 $paginas = [
     // Generales
-    'Login', 'Registro', 'Inicio', 'Seguimiento',
+    'Login', 'Registro', 'Seguimiento',
     // Pasajero
     'Buscar', 'EsperaViaje', 'MisViajes', 'CalificarViaje', 'CompartirViaje',
     'Tarjetas', 'Notificaciones', 'Reclamos',
