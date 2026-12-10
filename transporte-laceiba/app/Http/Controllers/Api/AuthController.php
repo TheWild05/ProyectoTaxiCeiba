@@ -187,7 +187,7 @@ class AuthController extends Controller
             'email' => [
                 'nullable',
                 'required_without:telefono',
-                'prohibited_with:telefono',
+                'prohibits:telefono',
                 'string',
                 'max:150',
                 function ($atributo, $valor, $fallar) {
@@ -202,7 +202,7 @@ class AuthController extends Controller
             'telefono' => [
                 'nullable',
                 'required_without:email',
-                'prohibited_with:email',
+                'prohibits:email',
                 'string',
                 'regex:/^\+504[0-9]{8}$/',
             ],

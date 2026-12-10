@@ -1,0 +1,10 @@
+.precio {
+  font-size: 20px;
+}
+
+.conductor {
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+  background: #F5F5F5;
+}

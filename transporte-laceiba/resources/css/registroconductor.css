@@ -1,0 +1,12 @@
+/* Dos columnas en computadora y una sola en celular */
+.columnas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+@media (max-width: 420px) {
+  .columnas {
+    grid-template-columns: 1fr;
+  }
+}

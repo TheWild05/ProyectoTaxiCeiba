@@ -27,7 +27,6 @@ const iniciarSesion = async () => {
     } catch (e) {
   
         error.value = e.response?.data?.message ?? 'No fue posible iniciar sesión.';
-        console.error(e);
     } finally {
         cargando.value = false;
     }
@@ -81,6 +80,15 @@ const iniciarSesion = async () => {
                 to="/Registro"
               >
                 Crear cuenta
+              </v-btn>
+
+              <v-btn
+                variant="text"
+                color="oscuro"
+                block
+                to="/RegistroConductor"
+              >
+                Quiero ser conductor
               </v-btn>
             </v-form>
           </v-card-text>

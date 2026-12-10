@@ -1,15 +1,17 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import api from '../plugins/axios';
+import { mensajeError, sesionVencida } from '../errores';
+import { formatearMonto } from '../formato';
+import {
+    COLORES, crearMapa, crearMarca, dentroDeZona, dibujarRuta,
+    distanciaRecta, pedirRuta,
+} from '../mapa';
 
 const router = useRouter();
 const token = localStorage.getItem('token');
-
-// Centro de La Ceiba
-const CENTRO = [15.7835, -86.7822];
+const encabezados = { headers: { Authorization: `Bearer ${token}` } };
 
 let mapa = null;
 let marcaOrigen = null;
@@ -26,10 +28,15 @@ const resultados = ref([]);
 const conductores = ref([]);
 const ruta = ref(null);
 const tarifa = ref(null);
-const panelAbierto = ref(true);
-const cargando = ref(false);
+const cupon = ref('');
+const cuponAplicado = ref(null);
+const cargandoConductores = ref(false);
+const cargandoTarifa = ref(false);
 const localizando = ref(false);
+const pidiendo = ref(false);
 const mensaje = ref(null);
+const error = ref(null);
+const tieneViajeActivo = ref(false);
 
 const paso = computed(() => {
     if (!origen.value) return 'origen';
@@ -43,20 +50,18 @@ const mostrarBuscador = computed(() => {
 });
 
 const textoBuscador = computed(() => {
-    return paso.value === 'origen'
-        ? 'Busca el punto de inicio'
-        : '¿A dónde vas?';
+    return paso.value === 'origen' ? 'Punto de inicio' : '¿A dónde vas?';
 });
 
-const crearMarca = (lat, lng, color) => {
-    return L.circleMarker([lat, lng], {
-        radius: 10,
-        color: '#ffffff',
-        weight: 3,
-        fillColor: color,
-        fillOpacity: 1,
-    }).addTo(mapa);
-};
+const textoConductores = computed(() => {
+    if (cargandoConductores.value) return 'Buscando...';
+    if (!conductores.value.length) return 'Ninguno por ahora';
+
+    const cantidad = conductores.value.length;
+    const masCercano = conductores.value[0].distancia_km;
+
+    return `${cantidad} (el más cercano a ${masCercano} km)`;
+});
 
 const quitarRuta = () => {
     if (capaRuta) {
@@ -78,9 +83,19 @@ const actualizarViaje = () => {
     cargarConductores();
 };
 
+// Solo se aceptan puntos dentro de la zona de servicio
+const revisarZona = (lat, lng) => {
+    if (dentroDeZona(lat, lng)) return true;
+
+    mensaje.value = 'Ese punto está fuera de la zona de servicio. Por ahora solo atendemos La Ceiba.';
+    return false;
+};
+
 const ponerOrigen = (lat, lng, texto) => {
+    if (!revisarZona(lat, lng)) return;
+
     if (marcaOrigen) mapa.removeLayer(marcaOrigen);
-    marcaOrigen = crearMarca(lat, lng, '#2e7d32');
+    marcaOrigen = crearMarca(mapa, lat, lng, COLORES.origen);
     origen.value = { lat, lng, texto };
     mensaje.value = null;
     limpiarBusqueda();
@@ -93,8 +108,10 @@ const ponerOrigen = (lat, lng, texto) => {
 };
 
 const ponerDestino = (lat, lng, texto) => {
+    if (!revisarZona(lat, lng)) return;
+
     if (marcaDestino) mapa.removeLayer(marcaDestino);
-    marcaDestino = crearMarca(lat, lng, '#c62828');
+    marcaDestino = crearMarca(mapa, lat, lng, COLORES.destino);
     destino.value = { lat, lng, texto };
     mensaje.value = null;
     limpiarBusqueda();
@@ -132,6 +149,7 @@ const usarUbicacionActual = () => {
     navigator.geolocation.getCurrentPosition(
         (posicion) => {
             localizando.value = false;
+            modoOrigen.value = 'elegir';
             ponerOrigen(posicion.coords.latitude, posicion.coords.longitude, 'Mi ubicación actual');
         },
         () => {
@@ -171,9 +189,8 @@ const buscarDireccion = async () => {
         if (!resultados.value.length) {
             mensaje.value = 'No encontramos esa dirección. Puedes tocar el mapa para marcarla.';
         }
-    } catch (e) {
-        mensaje.value = 'No fue posible buscar direcciones.';
-        console.error(e);
+    } catch {
+        mensaje.value = 'No fue posible buscar direcciones. Puedes tocar el mapa para marcarla.';
     }
 };
 
@@ -204,90 +221,119 @@ const mostrarRuta = async () => {
 
     const o = origen.value;
     const d = destino.value;
+    const camino = await pedirRuta(o, d);
 
-    try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${d.lng},${d.lat}?overview=full&geometries=geojson`;
-        const respuesta = await fetch(url);
-        const datos = await respuesta.json();
-        const camino = datos.routes[0];
+    // Si eligió otro punto mientras cargaba, no se dibuja esta ruta
+    if (origen.value !== o || destino.value !== d) return;
 
-        capaRuta = L.geoJSON(camino.geometry, {
-            style: { color: '#1565c0', weight: 5 },
-        }).addTo(mapa);
+    capaRuta = dibujarRuta(mapa, o, d, camino);
 
-        ruta.value = {
-            km: Math.max(0.1, Number((camino.distance / 1000).toFixed(2))),
-            minutos: Math.round(camino.duration / 60),
-        };
-    } catch (e) {
-        // Si el servicio de rutas no responde, se dibuja una línea recta
-        capaRuta = L.polyline([[o.lat, o.lng], [d.lat, d.lng]], {
-            color: '#1565c0',
-            weight: 4,
-            dashArray: '8',
-        }).addTo(mapa);
+    ruta.value = {
+        km: Math.max(0.1, Number((camino ? camino.km : distanciaRecta(mapa, o, d)).toFixed(2))),
+        minutos: camino ? Math.max(1, camino.minutos) : null,
+    };
 
-        ruta.value = {
-            km: Math.max(0.1, Number((mapa.distance([o.lat, o.lng], [d.lat, d.lng]) / 1000).toFixed(2))),
-            minutos: null,
-        };
-        console.error(e);
-    }
+    mapa.fitBounds(capaRuta.getBounds(), { padding: [40, 40] });
 
     cargarTarifa();
-
-    mapa.fitBounds(capaRuta.getBounds(), {
-        paddingTopLeft: [50, 220],
-        paddingBottomRight: [50, 300],
-    });
 };
 
 const cargarTarifa = async () => {
+    cargandoTarifa.value = true;
+    error.value = null;
+
+    const parametros = { distancia_km: ruta.value.km };
+
+    if (ruta.value.minutos) parametros.minutos = ruta.value.minutos;
+    if (cuponAplicado.value) parametros.codigo = cuponAplicado.value;
+
     try {
-        const respuesta = await api.get('/tarifa', {
-            params: { distancia_km: ruta.value.km },
-            headers: { Authorization: `Bearer ${token}` },
-        });
+        const respuesta = await api.get('/tarifa', { params: parametros, ...encabezados });
         tarifa.value = respuesta.data;
     } catch (e) {
-        tarifa.value = null;
-        mensaje.value = e.response?.data?.message ?? 'No fue posible calcular la tarifa.';
-        console.error(e);
+        if (sesionVencida(e, router)) return;
 
-        if (e.response?.status === 401) {
-            router.push('/Login');
+        // Si el cupón no sirve se avisa y se vuelve a calcular sin cupón
+        if (e.response?.status === 422 && cuponAplicado.value) {
+            error.value = mensajeError(e, 'El cupón no es válido.');
+            cuponAplicado.value = null;
+            cargarTarifa();
+            return;
         }
+
+        tarifa.value = null;
+        error.value = mensajeError(e, 'No fue posible calcular la tarifa.');
+    } finally {
+        cargandoTarifa.value = false;
     }
 };
 
+const aplicarCupon = () => {
+    if (!cupon.value.trim()) return;
+
+    cuponAplicado.value = cupon.value.trim().toUpperCase();
+    cargarTarifa();
+};
+
+const quitarCupon = () => {
+    cupon.value = '';
+    cuponAplicado.value = null;
+    cargarTarifa();
+};
+
 const cargarConductores = async () => {
-    cargando.value = true;
+    cargandoConductores.value = true;
 
     try {
         const respuesta = await api.get('/conductores', {
             params: { lat: origen.value.lat, lng: origen.value.lng },
-            headers: { Authorization: `Bearer ${token}` },
+            ...encabezados,
         });
         conductores.value = respuesta.data.conductores;
     } catch (e) {
-        conductores.value = [];
-        mensaje.value = 'No fue posible cargar los conductores.';
-        console.error(e);
+        if (sesionVencida(e, router)) return;
 
-        if (e.response?.status === 401) {
-            router.push('/Login');
-        }
+        conductores.value = [];
+        error.value = mensajeError(e, 'No fue posible consultar los conductores cercanos.');
     } finally {
-        cargando.value = false;
+        cargandoConductores.value = false;
     }
 };
 
-const descripcionVehiculo = (conductor) => {
-    const v = conductor.vehiculo;
+const pedirViaje = async () => {
+    if (!dentroDeZona(origen.value.lat, origen.value.lng) || !dentroDeZona(destino.value.lat, destino.value.lng)) {
+        mensaje.value = 'El viaje debe empezar y terminar dentro de La Ceiba.';
+        return;
+    }
 
-    if (!v) return 'Sin vehículo registrado';
+    pidiendo.value = true;
+    error.value = null;
+    tieneViajeActivo.value = false;
 
-    return `${v.marca} ${v.modelo} - ${v.color} - Placa ${v.placa}`;
+    const datos = {
+        origen_texto: origen.value.texto.slice(0, 200),
+        origen_latitud: origen.value.lat,
+        origen_longitud: origen.value.lng,
+        destino_texto: destino.value.texto.slice(0, 200),
+        destino_latitud: destino.value.lat,
+        destino_longitud: destino.value.lng,
+        distancia_km: ruta.value.km,
+    };
+
+    if (ruta.value.minutos) datos.minutos = ruta.value.minutos;
+    if (cuponAplicado.value) datos.codigo = cuponAplicado.value;
+
+    try {
+        const respuesta = await api.post('/viajes', datos, encabezados);
+        router.push('/EsperaViaje?id=' + respuesta.data.viaje.id);
+    } catch (e) {
+        if (sesionVencida(e, router)) return;
+
+        tieneViajeActivo.value = e.response?.status === 409;
+        error.value = mensajeError(e, 'No fue posible pedir el viaje.');
+    } finally {
+        pidiendo.value = false;
+    }
 };
 
 onMounted(() => {
@@ -296,13 +342,7 @@ onMounted(() => {
         return;
     }
 
-    mapa = L.map(contenedor.value, { minZoom: 12 }).setView(CENTRO, 14);
-
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap',
-    }).addTo(mapa);
-
+    mapa = crearMapa(contenedor.value);
     mapa.on('click', alTocarMapa);
 });
 
@@ -315,125 +355,147 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
+    <v-app-bar>
+      <v-app-bar-title class="titulo-barra">Pedir viaje</v-app-bar-title>
+      <template #append>
+        <v-btn variant="text" to="/Inicio">Inicio</v-btn>
+      </template>
+    </v-app-bar>
+
     <v-main>
-      <div class="pantalla">
-        <div ref="contenedor" class="mapa"></div>
+      <div ref="contenedor" class="mapa"></div>
 
-        <v-card class="panel-superior" elevation="6">
-          <v-card-text>
-            <v-alert
-              v-if="mensaje"
-              type="warning"
+      <div class="contenido">
+        <v-alert v-if="error" color="error" class="mb-3">
+          {{ error }}
+          <div v-if="tieneViajeActivo" class="mt-2">
+            <v-btn size="small" variant="outlined" to="/EsperaViaje">Ver mi viaje</v-btn>
+          </div>
+        </v-alert>
+
+        <v-alert v-if="mensaje" color="warning" class="mb-3">
+          {{ mensaje }}
+        </v-alert>
+
+        <div v-if="origen" class="fila">
+          <span><span class="punto punto-origen"></span><strong>Inicio:</strong> {{ origen.texto }}</span>
+          <v-btn size="small" variant="text" color="oscuro" @click="quitarOrigen">Cambiar</v-btn>
+        </div>
+
+        <div v-if="destino" class="fila">
+          <span><span class="punto punto-destino"></span><strong>Destino:</strong> {{ destino.texto }}</span>
+          <v-btn size="small" variant="text" color="oscuro" @click="quitarDestino">Cambiar</v-btn>
+        </div>
+
+        <div v-if="paso === 'origen' && !modoOrigen">
+          <p class="mb-3">¿Dónde empieza tu viaje?</p>
+
+          <v-btn
+            block
+            variant="outlined"
+            color="oscuro"
+            class="mb-2"
+            :loading="localizando"
+            @click="usarUbicacionActual"
+          >
+            Usar mi ubicación actual
+          </v-btn>
+
+          <v-btn block variant="text" color="oscuro" @click="modoOrigen = 'elegir'">
+            Elegir punto de inicio
+          </v-btn>
+        </div>
+
+        <div v-if="mostrarBuscador" class="mt-2">
+          <v-text-field
+            v-model="busqueda"
+            :label="textoBuscador"
+            hint="Escribe una dirección o toca el mapa"
+            persistent-hint
+            density="compact"
+            @update:model-value="alEscribir"
+          />
+
+          <v-list v-if="resultados.length" density="compact" class="tarjeta mt-2">
+            <v-list-item
+              v-for="lugar in resultados"
+              :key="lugar.place_id"
+              :title="lugar.display_name"
+              @click="elegirResultado(lugar)"
+            />
+          </v-list>
+        </div>
+
+        <div v-if="paso === 'listo'" class="resumen tarjeta">
+          <div class="fila">
+            <span class="texto-secundario">Recorrido</span>
+            <span v-if="ruta">{{ ruta.km.toFixed(1) }} km<span v-if="ruta.minutos">, unos {{ ruta.minutos }} min</span></span>
+            <span v-else>Calculando...</span>
+          </div>
+
+          <div class="fila">
+            <span class="texto-secundario">Conductores cerca</span>
+            <span>{{ textoConductores }}</span>
+          </div>
+
+          <p v-if="!cargandoConductores && !conductores.length" class="texto-secundario mb-2">
+            Puedes pedir el viaje igual y seguiremos buscando un conductor.
+          </p>
+
+          <v-progress-linear v-if="cargandoTarifa" indeterminate color="oscuro" class="mb-2" />
+
+          <div v-if="tarifa">
+            <div v-if="tarifa.descuento > 0" class="fila">
+              <span class="texto-secundario">Precio sin descuento</span>
+              <span>{{ formatearMonto(tarifa.precio) }}</span>
+            </div>
+
+            <div v-if="tarifa.descuento > 0" class="fila">
+              <span class="texto-secundario">Cupón {{ cuponAplicado }}</span>
+              <span>- {{ formatearMonto(tarifa.descuento) }}</span>
+            </div>
+
+            <div class="fila">
+              <span>
+                <strong>Total a pagar</strong>
+                <span v-if="tarifa.nocturno" class="chip chip-espera ml-2">Tarifa nocturna</span>
+              </span>
+              <span class="monto precio">{{ formatearMonto(tarifa.precio_final) }}</span>
+            </div>
+          </div>
+
+          <div class="cupon">
+            <v-text-field
+              v-model="cupon"
+              label="Cupón (opcional)"
               density="compact"
-              class="mb-3"
-            >
-              {{ mensaje }}
-            </v-alert>
-
-            <div v-if="origen" class="fila">
-              <span><strong>Inicio:</strong> {{ origen.texto }}</span>
-              <v-btn size="small" variant="text" @click="quitarOrigen">
-                Cambiar
-              </v-btn>
-            </div>
-
-            <div v-if="destino" class="fila">
-              <span><strong>Destino:</strong> {{ destino.texto }}</span>
-              <v-btn size="small" variant="text" @click="quitarDestino">
-                Cambiar
-              </v-btn>
-            </div>
-
-            <div v-if="paso === 'origen' && !modoOrigen">
-              <p class="mb-2">¿Dónde empieza tu viaje?</p>
-
-              <v-btn
-                block
-                color="primary"
-                class="mb-2"
-                :loading="localizando"
-                @click="usarUbicacionActual"
-              >
-                Usar mi ubicación actual
-              </v-btn>
-
-              <v-btn
-                block
-                variant="outlined"
-                @click="modoOrigen = 'elegir'"
-              >
-                Elegir punto de inicio
-              </v-btn>
-            </div>
-
-            <div v-if="mostrarBuscador">
-              <v-text-field
-                v-model="busqueda"
-                :label="textoBuscador"
-                hint="Escribe una dirección o toca el mapa"
-                persistent-hint
-                density="compact"
-                @update:model-value="alEscribir"
-              />
-
-              <v-list v-if="resultados.length" density="compact">
-                <v-list-item
-                  v-for="lugar in resultados"
-                  :key="lugar.place_id"
-                  :title="lugar.display_name"
-                  @click="elegirResultado(lugar)"
-                />
-              </v-list>
-            </div>
-
+              hide-details
+              :disabled="!!cuponAplicado"
+            />
             <v-btn
-              size="small"
-              variant="text"
-              to="/Inicio"
-              class="mt-2"
+              v-if="!cuponAplicado"
+              variant="outlined"
+              color="oscuro"
+              :disabled="!cupon.trim() || !ruta"
+              @click="aplicarCupon"
             >
-              Volver al inicio
+              Aplicar
             </v-btn>
-          </v-card-text>
-        </v-card>
-
-        <div v-if="paso === 'listo'" class="panel-inferior">
-          <div class="cabecera" @click="panelAbierto = !panelAbierto">
-            <div>
-              <strong>Conductores disponibles</strong>
-              <div v-if="ruta" class="texto-chico">
-                Recorrido: {{ ruta.km.toFixed(1) }} km<span v-if="ruta.minutos">, unos {{ ruta.minutos }} min</span>
-              </div>
-              <div v-if="tarifa" class="precio">
-                Tarifa estimada: L {{ Number(tarifa.precio).toFixed(2) }}
-              </div>
-            </div>
-
-            <v-btn size="small" variant="text">
-              {{ panelAbierto ? 'Ocultar' : 'Mostrar' }}
+            <v-btn v-else variant="text" color="oscuro" @click="quitarCupon">
+              Quitar
             </v-btn>
           </div>
 
-          <div v-if="panelAbierto" class="lista">
-            <v-progress-linear v-if="cargando" indeterminate />
-
-            <p v-else-if="!conductores.length" class="pa-4">
-              No hay conductores disponibles por ahora.
-            </p>
-
-            <v-list v-else lines="two">
-              <v-list-item
-                v-for="conductor in conductores"
-                :key="conductor.id"
-                :title="conductor.nombre"
-                :subtitle="descripcionVehiculo(conductor)"
-              >
-                <template #append>
-                  <span class="texto-chico">a {{ conductor.distancia_km }} km</span>
-                </template>
-              </v-list-item>
-            </v-list>
-          </div>
+          <v-btn
+            block
+            size="large"
+            color="primary"
+            :loading="pidiendo"
+            :disabled="!tarifa || cargandoTarifa"
+            @click="pedirViaje"
+          >
+            Pedir viaje
+          </v-btn>
         </div>
       </div>
     </v-main>

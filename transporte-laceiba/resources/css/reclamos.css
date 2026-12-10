@@ -1,0 +1,12 @@
+.reclamo {
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+}
+
+.respuesta {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 4px;
+  background: #F5F5F5;
+}

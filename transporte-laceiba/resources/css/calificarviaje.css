@@ -1,0 +1,9 @@
+/* Los 5 botones ocupan todo el ancho, también en celular */
+.puntos {
+  display: flex;
+  width: 100%;
+}
+
+.puntos .v-btn {
+  flex: 1;
+}

@@ -1,0 +1,13 @@
+.aviso {
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Las que no se han leído llevan una franja verde y van en negrita */
+.sin-leer {
+  border-left: 4px solid #0B3D20;
+  font-weight: 500;
+  background: #F5F5F5;
+}

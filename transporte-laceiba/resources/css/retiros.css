@@ -1,0 +1,21 @@
+.disponible {
+  padding: 16px;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.cifra {
+  font-size: 26px;
+}
+
+.botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.retiro {
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}

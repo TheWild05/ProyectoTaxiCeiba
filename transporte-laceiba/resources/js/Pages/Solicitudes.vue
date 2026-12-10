@@ -1,165 +1,193 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import api from '../plugins/axios';
+import { mensajeError, sesionVencida } from '../errores';
+import { formatearMonto } from '../formato';
+import { COLORES, crearMapa, crearMarca, dibujarRuta, encuadrar, pedirRuta } from '../mapa';
+import { detenerUbicacion, empezarUbicacion } from '../ubicacion';
 
 const router = useRouter();
 const token = localStorage.getItem('token');
-
-// Centro de La Ceiba
-const CENTRO = [15.7835, -86.7822];
+const encabezados = { headers: { Authorization: `Bearer ${token}` } };
 
 let mapa = null;
+let marcaConductor = null;
 let marcasViajes = [];
-let marcaOrigen = null;
-let marcaDestino = null;
-let capaRuta = null;
-let temporizador = null;
-let primeraCarga = true;
+let capasSeleccion = [];
+let consulta = null;
+let reloj = null;
 
 const contenedor = ref(null);
 const solicitudes = ref([]);
 const seleccionadaId = ref(null);
-const panelAbierto = ref(true);
-const cargando = ref(false);
-const mensaje = ref(null);
+const cargando = ref(true);
+const procesando = ref(null);
+const tieneViajeActivo = ref(false);
+const error = ref(null);
+const aviso = ref(null);
 
-const seleccionada = computed(() => {
-    return solicitudes.value.find((s) => s.id === seleccionadaId.value) ?? null;
-});
-
-const crearMarca = (lat, lng, color, radio = 10) => {
-    return L.circleMarker([lat, lng], {
-        radius: radio,
-        color: '#ffffff',
-        weight: 3,
-        fillColor: color,
-        fillOpacity: 1,
-    }).addTo(mapa);
-};
+const seleccionada = computed(() => solicitudes.value.find((s) => s.id === seleccionadaId.value) ?? null);
 
 const quitarSeleccion = () => {
-    if (marcaOrigen) mapa.removeLayer(marcaOrigen);
-    if (marcaDestino) mapa.removeLayer(marcaDestino);
-    if (capaRuta) mapa.removeLayer(capaRuta);
-    marcaOrigen = null;
-    marcaDestino = null;
-    capaRuta = null;
+    capasSeleccion.forEach((capa) => mapa.removeLayer(capa));
+    capasSeleccion = [];
     seleccionadaId.value = null;
 };
 
-// Un punto naranja por cada viaje que busca conductor
+// Un punto verde donde espera cada pasajero
 const dibujarViajes = () => {
     marcasViajes.forEach((marca) => mapa.removeLayer(marca));
-    marcasViajes = [];
-
-    solicitudes.value.forEach((solicitud) => {
-        if (solicitud.id === seleccionadaId.value) return;
-
-        const marca = crearMarca(solicitud.origen_latitud, solicitud.origen_longitud, '#ef6c00', 8);
+    marcasViajes = solicitudes.value.map((solicitud) => {
+        const marca = crearMarca(mapa, solicitud.origen_latitud, solicitud.origen_longitud, COLORES.origen, 8);
         marca.on('click', () => seleccionar(solicitud));
-        marcasViajes.push(marca);
+        return marca;
     });
 };
 
 const seleccionar = async (solicitud) => {
     quitarSeleccion();
     seleccionadaId.value = solicitud.id;
-    dibujarViajes();
 
-    marcaOrigen = crearMarca(solicitud.origen_latitud, solicitud.origen_longitud, '#2e7d32');
-    marcaDestino = crearMarca(solicitud.destino_latitud, solicitud.destino_longitud, '#c62828');
+    const origen = { lat: solicitud.origen_latitud, lng: solicitud.origen_longitud };
+    const destino = { lat: solicitud.destino_latitud, lng: solicitud.destino_longitud };
 
-    try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${solicitud.origen_longitud},${solicitud.origen_latitud};${solicitud.destino_longitud},${solicitud.destino_latitud}?overview=full&geometries=geojson`;
-        const respuesta = await fetch(url);
-        const datos = await respuesta.json();
+    capasSeleccion.push(crearMarca(mapa, destino.lat, destino.lng, COLORES.destino));
 
-        // Si ya eligió otro viaje mientras cargaba, no se dibuja esta ruta
-        if (seleccionadaId.value !== solicitud.id) return;
+    const camino = await pedirRuta(origen, destino);
 
-        // El servicio de rutas ajusta los puntos a la calle más cercana
-        const [inicio, fin] = datos.waypoints;
-        marcaOrigen.setLatLng([inicio.location[1], inicio.location[0]]);
-        marcaDestino.setLatLng([fin.location[1], fin.location[0]]);
+    // Si eligió otra solicitud mientras cargaba, no se dibuja esta ruta
+    if (seleccionadaId.value !== solicitud.id) return;
 
-        capaRuta = L.geoJSON(datos.routes[0].geometry, {
-            style: { color: '#1565c0', weight: 5 },
-        }).addTo(mapa);
-    } catch (e) {
-        // Si el servicio de rutas no responde, se dibuja una línea recta
-        if (seleccionadaId.value !== solicitud.id) return;
+    capasSeleccion.push(dibujarRuta(mapa, origen, destino, camino));
 
-        capaRuta = L.polyline(
-            [[solicitud.origen_latitud, solicitud.origen_longitud], [solicitud.destino_latitud, solicitud.destino_longitud]],
-            { color: '#1565c0', weight: 4, dashArray: '8' },
-        ).addTo(mapa);
-        console.error(e);
-    }
-
-    mapa.fitBounds(capaRuta.getBounds(), {
-        paddingTopLeft: [50, 150],
-        paddingBottomRight: [50, 300],
-    });
+    const puntos = [[origen.lat, origen.lng], [destino.lat, destino.lng]];
+    if (marcaConductor) puntos.push(marcaConductor.getLatLng());
+    encuadrar(mapa, puntos);
 };
 
 const cargarSolicitudes = async () => {
-    cargando.value = primeraCarga;
-
     try {
-        const respuesta = await api.get('/solicitudes', {
-            headers: { Authorization: `Bearer ${token}` },
-        });
+        const respuesta = await api.get('/solicitudes', encabezados);
         solicitudes.value = respuesta.data.solicitudes;
-        mensaje.value = null;
+        error.value = null;
 
-        // Si el viaje elegido ya lo tomó otro conductor, se quita
-        if (seleccionadaId.value && !seleccionada.value) {
-            quitarSeleccion();
-        }
+        // Si la oferta elegida venció o la tomó otro conductor, se quita
+        if (seleccionadaId.value && !seleccionada.value) quitarSeleccion();
 
         dibujarViajes();
-
-        if (primeraCarga && solicitudes.value.length) {
-            const puntos = solicitudes.value.map((s) => [s.origen_latitud, s.origen_longitud]);
-            mapa.fitBounds(puntos, { paddingTopLeft: [50, 150], paddingBottomRight: [50, 300], maxZoom: 15 });
-        }
     } catch (e) {
-        mensaje.value = e.response?.data?.message ?? 'No fue posible cargar las solicitudes.';
-        console.error(e);
+        if (sesionVencida(e, router)) return;
 
-        if (e.response?.status === 401) {
-            router.push('/Login');
-        }
+        error.value = mensajeError(e, 'No fue posible cargar las solicitudes.');
+
+        if (e.response?.status === 403) clearInterval(consulta);
     } finally {
         cargando.value = false;
-        primeraCarga = false;
     }
 };
 
-onMounted(() => {
+// Cada oferta dura 30 segundos; el contador baja cada segundo
+const contarSegundos = () => {
+    solicitudes.value.forEach((solicitud) => {
+        solicitud.segundos_restantes = Math.max(0, solicitud.segundos_restantes - 1);
+    });
+
+    const vigentes = solicitudes.value.filter((s) => s.segundos_restantes > 0);
+
+    if (vigentes.length !== solicitudes.value.length) {
+        solicitudes.value = vigentes;
+        if (seleccionadaId.value && !seleccionada.value) quitarSeleccion();
+        dibujarViajes();
+    }
+};
+
+const aceptar = async (solicitud) => {
+    procesando.value = solicitud.id;
+    error.value = null;
+
+    try {
+        await api.patch(`/solicitudes/${solicitud.id}/aceptar`, {}, encabezados);
+        router.push('/ViajeConductor');
+    } catch (e) {
+        if (sesionVencida(e, router)) return;
+
+        error.value = mensajeError(e, 'No fue posible aceptar el viaje.');
+        await cargarSolicitudes();
+    } finally {
+        procesando.value = null;
+    }
+};
+
+const rechazar = async (solicitud) => {
+    procesando.value = solicitud.id;
+    error.value = null;
+
+    try {
+        await api.patch(`/solicitudes/${solicitud.id}/rechazar`, {}, encabezados);
+    } catch (e) {
+        if (sesionVencida(e, router)) return;
+
+        error.value = mensajeError(e, 'No fue posible rechazar el viaje.');
+    } finally {
+        procesando.value = null;
+        await cargarSolicitudes();
+    }
+};
+
+const mostrarConductor = (punto) => {
+    aviso.value = null;
+
+    if (marcaConductor) {
+        marcaConductor.setLatLng([punto.lat, punto.lng]);
+    } else {
+        marcaConductor = crearMarca(mapa, punto.lat, punto.lng, COLORES.conductor, 9);
+        if (!seleccionadaId.value) mapa.setView([punto.lat, punto.lng], 14);
+    }
+};
+
+const alFallarUbicacion = (mensaje, e) => {
+    if (e && sesionVencida(e, router)) return;
+    aviso.value = mensaje;
+};
+
+onMounted(async () => {
     if (!token) {
         router.push('/Login');
         return;
     }
 
-    mapa = L.map(contenedor.value, { minZoom: 12 }).setView(CENTRO, 14);
+    mapa = crearMapa(contenedor.value);
+    empezarUbicacion(mostrarConductor, alFallarUbicacion);
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap',
-    }).addTo(mapa);
+    // Con un viaje en curso no se pueden aceptar otros
+    try {
+        const respuesta = await api.get('/conductor/viaje-actual', encabezados);
+        tieneViajeActivo.value = !!respuesta.data.viaje;
+    } catch (e) {
+        if (sesionVencida(e, router)) return;
 
-    cargarSolicitudes();
+        error.value = mensajeError(e, 'No fue posible consultar tu viaje actual.');
+        cargando.value = false;
+        return;
+    }
 
-    // Se actualiza la lista cada 10 segundos
-    temporizador = setInterval(cargarSolicitudes, 10000);
+    if (tieneViajeActivo.value) {
+        cargando.value = false;
+        return;
+    }
+
+    await cargarSolicitudes();
+
+    // Se buscan solicitudes nuevas cada 5 segundos
+    consulta = setInterval(cargarSolicitudes, 5000);
+    reloj = setInterval(contarSegundos, 1000);
 });
 
 onBeforeUnmount(() => {
-    clearInterval(temporizador);
+    clearInterval(consulta);
+    clearInterval(reloj);
+    detenerUbicacion();
 
     if (mapa) mapa.remove();
 });
@@ -167,83 +195,71 @@ onBeforeUnmount(() => {
 
 <template>
   <v-app>
+    <v-app-bar>
+      <v-app-bar-title class="titulo-barra">Solicitudes</v-app-bar-title>
+      <template #append>
+        <v-btn variant="text" to="/InicioConductor">Mi panel</v-btn>
+      </template>
+    </v-app-bar>
+
     <v-main>
-      <div class="pantalla">
-        <div ref="contenedor" class="mapa"></div>
+      <div ref="contenedor" class="mapa"></div>
 
-        <v-card class="panel-superior" elevation="6">
-          <v-card-text>
-            <v-alert
-              v-if="mensaje"
-              type="warning"
-              density="compact"
-              class="mb-3"
-            >
-              {{ mensaje }}
-            </v-alert>
+      <div class="contenido">
+        <v-alert v-if="error" color="error" class="mb-3">{{ error }}</v-alert>
+        <v-alert v-if="aviso" color="warning" class="mb-3">{{ aviso }}</v-alert>
 
-            <div v-if="seleccionada">
-              <div class="fila">
-                <span><strong>Origen:</strong> {{ seleccionada.origen_texto }}</span>
-              </div>
-              <div class="fila">
-                <span><strong>Destino:</strong> {{ seleccionada.destino_texto }}</span>
-              </div>
-            </div>
+        <v-progress-linear v-if="cargando" indeterminate color="oscuro" />
 
-            <p v-else>Toca un viaje para ver su recorrido.</p>
+        <div v-else-if="tieneViajeActivo">
+          <p class="mb-3">Tienes un viaje en curso. Termínalo antes de aceptar otro.</p>
+          <v-btn block color="primary" to="/ViajeConductor">Continuar viaje</v-btn>
+        </div>
 
-            <v-btn
-              size="small"
-              variant="text"
-              to="/Inicio"
-              class="mt-2"
-            >
-              Volver al inicio
-            </v-btn>
-          </v-card-text>
-        </v-card>
+        <div v-else-if="!solicitudes.length">
+          <p class="mb-1">No tienes solicitudes por ahora.</p>
+          <p class="texto-secundario">
+            La lista se actualiza sola. Si no te llegan viajes, revisa en tu panel que estés disponible.
+          </p>
+        </div>
 
-        <div class="panel-inferior">
-          <div class="cabecera" @click="panelAbierto = !panelAbierto">
-            <div>
-              <strong>Viajes buscando conductor</strong>
-              <div class="texto-chico">
-                {{ solicitudes.length }} {{ solicitudes.length === 1 ? 'viaje' : 'viajes' }}
-              </div>
-            </div>
-
-            <v-btn size="small" variant="text">
-              {{ panelAbierto ? 'Ocultar' : 'Mostrar' }}
-            </v-btn>
+        <div
+          v-for="solicitud in solicitudes"
+          :key="solicitud.id"
+          :class="['solicitud', 'tarjeta', { seleccionada: solicitud.id === seleccionadaId }]"
+          @click="seleccionar(solicitud)"
+        >
+          <div class="fila">
+            <span class="chip chip-espera">Responde en {{ solicitud.segundos_restantes }} s</span>
+            <span class="monto precio">{{ formatearMonto(solicitud.precio) }}</span>
           </div>
 
-          <div v-if="panelAbierto" class="lista">
-            <v-progress-linear v-if="cargando" indeterminate />
+          <div><span class="punto punto-origen"></span>{{ solicitud.origen_texto }}</div>
+          <div class="mb-1"><span class="punto punto-destino"></span>{{ solicitud.destino_texto }}</div>
 
-            <p v-else-if="!solicitudes.length" class="pa-4">
-              No hay viajes buscando conductor por ahora.
-            </p>
+          <p class="texto-secundario mb-2">
+            Viaje de {{ solicitud.distancia_km.toFixed(1) }} km.
+            <template v-if="solicitud.distancia_conductor !== null">
+              El pasajero está a {{ solicitud.distancia_conductor }} km de ti.
+            </template>
+          </p>
 
-            <v-list v-else lines="three">
-              <v-list-item
-                v-for="solicitud in solicitudes"
-                :key="solicitud.id"
-                :active="solicitud.id === seleccionadaId"
-                :title="'Origen: ' + solicitud.origen_texto"
-                :subtitle="'Destino: ' + solicitud.destino_texto + ' (' + solicitud.distancia_km.toFixed(1) + ' km)'"
-                @click="seleccionar(solicitud)"
-              >
-                <template #append>
-                  <div class="derecha">
-                    <div class="precio">L {{ solicitud.precio.toFixed(2) }}</div>
-                    <div v-if="solicitud.distancia_conductor !== null" class="texto-chico">
-                      a {{ solicitud.distancia_conductor }} km de ti
-                    </div>
-                  </div>
-                </template>
-              </v-list-item>
-            </v-list>
+          <div class="acciones">
+            <v-btn
+              variant="outlined"
+              color="oscuro"
+              :disabled="procesando === solicitud.id"
+              @click.stop="rechazar(solicitud)"
+            >
+              Rechazar
+            </v-btn>
+            <v-btn
+              color="primary"
+              :loading="procesando === solicitud.id"
+              @click.stop="aceptar(solicitud)"
+            >
+              Aceptar
+            </v-btn>
           </div>
         </div>
       </div>

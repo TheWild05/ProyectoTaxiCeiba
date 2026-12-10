@@ -1,0 +1,23 @@
+/* Tres cuadros en fila, también en celular */
+.resumen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cuadro {
+  padding: 10px 8px;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.cifra {
+  font-size: 15px;
+}
+
+.viaje {
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}

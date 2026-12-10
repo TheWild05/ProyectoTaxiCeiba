@@ -35,7 +35,6 @@ const registrar = async () => {
         } else {
             errores.value = [respuesta?.message ?? 'No fue posible crear la cuenta.'];
         }
-        console.error(e);
     } finally {
         cargando.value = false;
     }
