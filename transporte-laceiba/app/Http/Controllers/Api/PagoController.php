@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Pago;
 use App\Models\Viaje;
+use App\Services\CobroViaje;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class PagoController extends Controller
 {
@@ -32,13 +32,12 @@ class PagoController extends Controller
         return response()->json($pago);
     }
 
-    public function store(Request $request)
+    // Paga un viaje finalizado. Sirve tambien para reintentar si el cobro automatico fallo.
+    public function store(Request $request, CobroViaje $cobroViaje)
     {
-        abort_unless(app()->environment('local'), 403);
-
         $datos = $request->validate([
             'viaje_id' => 'required|integer|exists:viajes,id',
-            'metodo_pago_id' => 'required|integer|min:1',
+            'metodo_pago_id' => 'nullable|integer',
         ]);
 
         $viaje = Viaje::where(
@@ -51,67 +50,47 @@ class PagoController extends Controller
             ], 400);
         }
 
-        $existe = Pago::where('viaje_id', $viaje->id)
-            ->whereIn('estado', ['pendiente', 'aprobado'])
+        $yaPagado = Pago::where('viaje_id', $viaje->id)
+            ->whereIn('estado', ['aprobado', 'reembolsado'])
             ->exists();
 
-        if ($existe) {
+        if ($yaPagado) {
             return response()->json([
-                'message' => 'El viaje ya tiene un pago registrado'
+                'message' => 'El viaje ya esta pagado'
             ], 400);
         }
 
-        $pago = Pago::create([
-            'viaje_id' => $viaje->id,
-            'metodo_pago_id' => $datos['metodo_pago_id'],
-            'monto' => $viaje->precio,
-            'estado' => 'pendiente',
-            'referencia_transaccion' => Str::uuid()->toString(),
-        ]);
+        // La tarjeta tiene que ser del pasajero que paga
+        $tarjeta = null;
+
+        if (!empty($datos['metodo_pago_id'])) {
+            $tarjeta = $request->user()->metodosPago()->find($datos['metodo_pago_id']);
+
+            if (!$tarjeta) {
+                return response()->json([
+                    'message' => 'La tarjeta no existe'
+                ], 422);
+            }
+        }
+
+        $cobro = $cobroViaje->cobrar($viaje, $tarjeta);
+
+        if (!$cobro['pago']) {
+            return response()->json([
+                'message' => 'Guarda una tarjeta para poder pagar'
+            ], 422);
+        }
+
+        if ($cobro['pago']->estado === 'fallido') {
+            return response()->json([
+                'message' => $cobro['mensaje'],
+                'pago' => $cobro['pago']
+            ], 402);
+        }
 
         return response()->json([
-            'message' => 'Pago registrado correctamente',
-            'pago' => $pago
+            'message' => 'Pago aprobado',
+            'pago' => $cobro['pago']
         ], 201);
-    }
-
-    public function updateEstado(Request $request, $id)
-    {
-        abort_unless(app()->environment('local'), 403);
-
-        $datos = $request->validate([
-            'estado' => 'required|in:aprobado,fallido,reembolsado',
-        ]);
-
-        $pago = Pago::whereHas('viaje', function ($query) use ($request) {
-            $query->where('pasajero_id', $request->user()->id);
-        })->findOrFail($id);
-
-        $transiciones = [
-            'pendiente' => ['aprobado', 'fallido'],
-            'aprobado' => ['reembolsado'],
-        ];
-
-        if (!in_array(
-            $datos['estado'],
-            $transiciones[$pago->estado] ?? []
-        )) {
-            return response()->json([
-                'message' => 'Cambio de estado no permitido'
-            ], 400);
-        }
-
-        $pago->estado = $datos['estado'];
-
-        if ($datos['estado'] === 'aprobado') {
-            $pago->pagado_en = now();
-        }
-
-        $pago->save();
-
-        return response()->json([
-            'message' => 'Estado del pago actualizado',
-            'pago' => $pago
-        ]);
     }
 }

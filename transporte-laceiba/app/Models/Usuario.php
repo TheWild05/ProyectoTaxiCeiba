@@ -57,4 +57,9 @@ class Usuario extends Authenticatable
     {
         return $this->hasMany(MetodoPago::class, 'usuario_id');
     }
+
+    public function calificacionesRecibidas(): HasMany
+    {
+        return $this->hasMany(Calificacion::class, 'calificado_id');
+    }
 }

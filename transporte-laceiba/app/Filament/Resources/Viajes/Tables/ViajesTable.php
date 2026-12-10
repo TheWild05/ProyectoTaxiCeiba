@@ -47,6 +47,11 @@ class ViajesTable
                     ->prefix('L ')
                     ->numeric(2)
                     ->sortable(),
+                TextColumn::make('descuento')
+                    ->label('Descuento')
+                    ->prefix('L ')
+                    ->numeric(2)
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('comision_plataforma')
                     ->label('Comisión')
                     ->prefix('L ')

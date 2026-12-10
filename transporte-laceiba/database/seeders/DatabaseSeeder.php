@@ -17,6 +17,8 @@ class DatabaseSeeder extends Seeder
             ViajeSeeder::class,
             PagoSeeder::class,
             RetiroSeeder::class,
+            CalificacionSeeder::class,
+            ReclamoSeeder::class,
             ViajeEnCursoSeeder::class,
         ]);
     }
