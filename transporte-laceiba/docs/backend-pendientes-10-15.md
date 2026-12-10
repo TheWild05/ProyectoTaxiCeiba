@@ -26,8 +26,8 @@ El endpoint `GET /api/conductores` conserva el objeto superior `conductores`, pe
 
 ## Dependencias de esquema y alcance
 
-- La migración existente de viajes todavía limita `cancelado_por` a `pasajero`, `sistema` y `administrador`, mientras que el controlador de cancelación del conductor guarda `conductor`. La migración de Wilfredo debe ampliar `chk_viajes_cancelado_por`; no se modificó ninguna migración.
-- La tabla `notifications` aún depende de la migración de Wilfredo. Mientras no exista, la API de emergencia responde `503` indicando que la función no está disponible y no afirma que la alerta fue registrada.
+- La migración de Wilfredo amplía `chk_viajes_cancelado_por` para aceptar `conductor`, compatible con el controlador de cancelación del conductor.
+- La migración de Wilfredo crea `notifications` con el esquema polimórfico que usan las notificaciones de Laravel. Las notificaciones de viaje se guardan para el pasajero; las alertas de emergencia se guardan para administradores activos y las muestra el widget de Filament. Si la tabla no está disponible en un entorno, la API de emergencia responde `503` sin afirmar que registró la alerta.
 - Los cupones quedan fuera de alcance porque la tabla de promociones fue eliminada del diseño. Requieren aprobación del profesor antes de reintroducirse.
 - La verificación de identidad reutiliza los documentos del registro de conductores y la aprobación administrativa existentes.
 
@@ -41,16 +41,16 @@ El endpoint `GET /api/conductores` conserva el objeto superior `conductores`, pe
 | 4 | Existente | Disponibilidad y ubicación siguen protegidas por middleware de conductor. |
 | 5 | Existente | Registro de conductor y documentos privados se conservan. |
 | 6 | Existente | Se conserva el servicio de asignación automática. |
-| 7 | Parcial, pendiente de Wilfredo | El controlador ya permite cancelar al conductor; la restricción de base de datos debe aceptar `conductor`. |
-| 8 | Parcial, pendiente de Wilfredo | El envío usa notificaciones de Laravel, pero la tabla aún no está disponible. |
+| 7 | Implementado | El controlador permite cancelar al conductor y la migración de Wilfredo amplía la restricción para aceptar `conductor`. |
+| 8 | Implementado | Las notificaciones de viaje se guardan en `notifications` y los endpoints permiten consultarlas y marcarlas como leídas. |
 | 9 | Existente | Se conserva el historial y seguimiento autenticado del pasajero. |
 | 10 | Implementado | Calificación mutua con validación de participante, estado finalizado, bloqueo y restricción única existente. |
-| 11 | Parcial, pendiente de Wilfredo | Enlaces, seguimiento público y endpoint de emergencia implementados; el registro de alertas requiere `notifications`. |
+| 11 | Implementado | Enlaces y seguimiento público activos; las alertas de emergencia se registran para administradores activos en `notifications` y Filament las presenta. |
 | 12 | Implementado | Ganancias y viajes cobrados, en zona horaria de Honduras. |
 | 13 | Implementado | Login por correo o teléfono; OTP sigue simulado. |
 | 14 | Parcial | Se quitó el recurso vacío de usuarios, se limitaron CORS y endpoints sensibles y se documentaron HTTPS, expiración y riesgos de rendimiento. |
 | 15 | Implementado | La lista de conductores entrega solo distancias; el conductor de un viaje se asigna automáticamente. |
 
-## Validación pendiente
+## Validación estática realizada
 
-La sintaxis PHP y el registro de rutas se verifican con `php -l` y `php artisan route:list --path=api` sin ejecutar migraciones. Los flujos que requieren datos reales —calificaciones, seguimiento, notificaciones, permisos, pagos y ganancias— deben probarse después con MySQL y Postman. No se afirma que esos flujos hayan sido probados contra base de datos.
+La revisión estática final verificó la sintaxis de 188 archivos PHP con `php -l` y el registro de las 45 rutas API con `php artisan route:list --path=api`, sin ejecutar migraciones. No se ejecutaron pruebas con MySQL ni Postman; por tanto, los flujos que requieren datos reales aún necesitan validación funcional fuera de esta revisión.
