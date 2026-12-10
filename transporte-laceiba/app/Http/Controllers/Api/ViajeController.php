@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cupon;
 use App\Models\Tarifa;
 use App\Models\Viaje;
 use App\Services\CobroViaje;
@@ -208,6 +209,7 @@ class ViajeController extends Controller
         $datos = $request->validate([
             'distancia_km' => 'required|numeric|min:0.1|max:1000',
             'minutos' => 'nullable|integer|min:1',
+            'codigo' => 'nullable|string|max:30',
         ]);
 
         $tarifa = Tarifa::actual();
@@ -223,10 +225,26 @@ class ViajeController extends Controller
             $datos['minutos'] ?? null
         );
 
+        $descuento = 0;
+
+        // SI MANDA UN CUPON, SE MUESTRA CUANTO SE DESCUENTA
+        if (!empty($datos['codigo'])) {
+            $cupon = Cupon::where('codigo', strtoupper(trim($datos['codigo'])))->first();
+            $problema = $cupon ? $cupon->problema() : 'El cupón no es válido';
+
+            if ($problema) {
+                return response()->json(['message' => $problema], 422);
+            }
+
+            $descuento = $cupon->descuentoDe($calculo['precio']);
+        }
+
         return response()->json([
             'distancia_km' => $datos['distancia_km'],
             'precio_por_km' => $tarifa->precio_por_km,
             'precio' => $calculo['precio'],
+            'descuento' => $descuento,
+            'precio_final' => round($calculo['precio'] - $descuento, 2),
             'nocturno' => $calculo['nocturno'],
         ]);
     }
@@ -243,6 +261,7 @@ class ViajeController extends Controller
             'destino_longitud' => 'required|numeric|between:-180,180',
             'distancia_km' => 'required|numeric|min:0.1|max:1000',
             'minutos' => 'nullable|integer|min:1',
+            'codigo' => 'nullable|string|max:30',
         ]);
 
         // UN PASAJERO NO PUEDE TENER DOS VIAJES ACTIVOS
@@ -287,16 +306,45 @@ class ViajeController extends Controller
             $datos['minutos'] ?? null
         );
 
-        unset($datos['minutos']);
+        $codigo = $datos['codigo'] ?? null;
 
-        $viaje = Viaje::create([
-            ...$datos,
-            'pasajero_id' => $request->user()->id,
-            'precio' => $calculo['precio'],
-            'comision_plataforma' => $calculo['comision'],
-            'ganancia_conductor' => $calculo['ganancia'],
-            'estado' => 'solicitado',
-        ]);
+        unset($datos['minutos'], $datos['codigo']);
+
+        $viaje = DB::transaction(function () use ($request, $datos, $calculo, $codigo) {
+
+            $cupon = null;
+            $descuento = 0;
+
+            // EL CUPON SE REVISA DENTRO DE LA TRANSACCION PARA NO PASARSE DE LOS USOS
+            if ($codigo) {
+                $cupon = Cupon::where('codigo', strtoupper(trim($codigo)))
+                    ->lockForUpdate()
+                    ->first();
+
+                $problema = $cupon ? $cupon->problema() : 'El cupón no es válido';
+
+                if ($problema) {
+                    abort(422, $problema);
+                }
+
+                $descuento = $cupon->descuentoDe($calculo['precio']);
+                $cupon->increment('usos_actuales');
+            }
+
+            // EL DESCUENTO LO ASUME LA PLATAFORMA, LA GANANCIA DEL CONDUCTOR NO CAMBIA
+            $precio = round($calculo['precio'] - $descuento, 2);
+
+            return Viaje::create([
+                ...$datos,
+                'pasajero_id' => $request->user()->id,
+                'cupon_id' => $cupon?->id,
+                'precio' => $precio,
+                'descuento' => $descuento,
+                'comision_plataforma' => round($precio - $calculo['ganancia'], 2),
+                'ganancia_conductor' => $calculo['ganancia'],
+                'estado' => 'solicitado',
+            ]);
+        });
 
         // BUSCAR CONDUCTOR AUTOMATICAMENTE
         $oferta = app(AsignacionViaje::class)
@@ -543,6 +591,8 @@ class ViajeController extends Controller
                 'ganancia_conductor' => null,
             ]);
 
+            Cupon::devolverUso($viaje);
+
             return response()->json([
                 'message' => 'Viaje cancelado correctamente',
                 'viaje' => $viaje,
@@ -583,6 +633,8 @@ class ViajeController extends Controller
                 'comision_plataforma' => null,
                 'ganancia_conductor' => null,
             ]);
+
+            Cupon::devolverUso($viaje);
 
             app(NotificacionViaje::class)
                 ->enviar($viaje, 'cancelado_conductor');
